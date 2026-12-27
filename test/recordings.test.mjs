@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { probe } from "../dist/probe.js";
 import { audit } from "../dist/audit.js";
 import { normalizeRecording } from "../dist/recordings.js";
 import { workspace, fake, tool } from "./helpers.mjs";
@@ -225,4 +226,12 @@ test("pairing retains provider settings even when absent from the common message
     const current = { ...row, request: { ...row.request, ...changed } };
     await assert.rejects(audit(s, fake(), [current], { against: [row] }), /changed/);
   }
+});
+
+test("probe uses normalized Responses and Anthropic turns without replaying providers", (t) => {
+  const { summary } = probe(workspace(t), exchange());
+  assert.equal(summary.decisions, 2);
+  assert.deepEqual(summary.skipped, []);
+  assert.deepEqual(summary.contract, { total: 4, rejected: 4 });
+  assert.deepEqual(summary.format, { total: 2, accepted: 2 });
 });

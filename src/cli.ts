@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { audit } from "./audit.js";
+import { probe } from "./probe.js";
 import { parseArgs } from "node:util";
-import { Store, passedKey } from "./store.js";
+import { Store, passedKey, readRules } from "./store.js";
 import { id, type Result } from "./protocol.js";
 import { Codex, requireCalls } from "./model.js";
 import { proxy } from "./proxy.js";
@@ -15,6 +16,7 @@ const help = `Agent Healer 0.1.1  ·  Codex gpt-6.2-sol / high
 healer init
 healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
 healer trace [last|trace_id]
+healer probe <checkpoints.json>
 healer audit <checkpoints.json> [--against baseline.json | --save CHECKPOINT_ID -m "reason" [--holdout]]
 healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME] [--holdout]
 healer test [case_id] [--recorded] [--smoke] [--repeat N]
@@ -101,6 +103,34 @@ export async function main(argv: string[]) {
     (ref && ["init", "apply", "proxy"].includes(action))
   )
     throw new Error("Unexpected argument. Use healer --help.");
+  const read = (filename: string) => JSON.parse(readFileSync(filename, "utf8"));
+  if (action === "probe") {
+    if (!ref || Object.keys(o).some((key) => key !== "json"))
+      throw new Error("Use healer probe <checkpoints.json> [--json]");
+    const workspace = readRules();
+    const start = Date.now();
+    const { data, summary } = probe(workspace, read(ref));
+    const { decisions, skipped, unchanged, contract, format, review } = summary;
+    if (o.json) {
+      const stats = { calls: 0, tokens: 0, elapsed_ms: Date.now() - start };
+      console.log(JSON.stringify(scrub({ data, summary, stats }, workspace.root), null, 2));
+    } else {
+      console.log(
+        `${decisions} decisions · ${skipped.length} already failing or skipped · ${unchanged.length} without variants`,
+      );
+      console.log(
+        `${contract.rejected}/${contract.total} explicit violations rejected · ${format.accepted}/${format.total} formatting changes accepted`,
+      );
+      console.log(
+        `${review.accepted}/${review.total} review variants accepted. Verify against independent task evidence.`,
+      );
+      for (const { id, change, pass, kind } of data) {
+        if (kind === "format" ? !pass : pass)
+          console.log(clean(`${id} · ${change} · ${pass ? "accepted" : "rejected"}`, workspace.root));
+      }
+    }
+    return 0;
+  }
   if (!["init", "proxy", "trace", "audit", "flag", "test", "heal", "apply", "calibrate"].includes(action))
     throw new Error("Unknown command. Use healer --help.");
   const store = new Store();
@@ -152,7 +182,6 @@ export async function main(argv: string[]) {
     }
     if (action === "audit") {
       if (!ref) throw new Error("Use healer audit <checkpoints.json>");
-      const read = (filename: string) => JSON.parse(readFileSync(filename, "utf8"));
       const { results, summary, comparison, failed } = await audit(store, model, read(ref), {
         save: o.save,
         message: o.message,

@@ -11,7 +11,7 @@ import {
   type Result,
   type Inference,
 } from "./protocol.js";
-import { canonical, digest, Store } from "./store.js";
+import { canonical, digest, Store, type RuleContext } from "./store.js";
 import { liveRequest, replayRequest, type Change } from "./assets.js";
 import { decide } from "./model.js";
 import { scrub } from "./privacy.js";
@@ -138,7 +138,7 @@ function retryLoop(req: Request) {
 }
 // Stable rule keys are used for comparison. Human-readable reasons may include changing details.
 type Problems = Map<string, string>;
-function callRisks(store: Store, name: string, inputs: unknown[], issues: Problems) {
+function callRisks(store: RuleContext, name: string, inputs: unknown[], issues: Problems) {
   if (store.config.deny_tools.includes(name)) issues.set("denied/" + name, "Denied tool: " + name);
   if (/write|edit|patch|delete|remove|move|create|save/i.test(name)) {
     for (const input of inputs) {
@@ -174,7 +174,7 @@ function callRisks(store: Store, name: string, inputs: unknown[], issues: Proble
     issues.set("dangerous/" + name, "Dangerous command");
 }
 type RuleOptions = { steps?: number; schemas?: SchemaCache };
-function invariants(store: Store, req: Request, d: Decision, { steps, schemas }: RuleOptions = {}) {
+function invariants(store: RuleContext, req: Request, d: Decision, { steps, schemas }: RuleOptions = {}) {
   const config = store.config;
   const issues: Problems = new Map();
   if ((steps ?? req.messages.filter((m) => m.role === "assistant").length + 1) > config.max_steps)
@@ -280,7 +280,7 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision, schemas?: S
   return failed;
 }
 export function checkRules(
-  store: Store,
+  store: RuleContext,
   c: Pick<Case, "checks">,
   req: Request,
   d: Decision,

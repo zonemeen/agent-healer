@@ -7,7 +7,7 @@ import { textInput } from "./model.js";
 import { checkRules, compileSchema, type SchemaCache } from "./judge.js";
 import { buildCase, validateChecks } from "./cases.js";
 import { clean, scrub, transport } from "./privacy.js";
-import { digest, type Store } from "./store.js";
+import { digest, type RuleContext, type Store } from "./store.js";
 
 // The caller's task verdict can span several agents and checkpoints.
 const checkpoint = z.strictObject({
@@ -53,7 +53,12 @@ function totals(items: Verdicts) {
   return { passed: [...items.values()].filter(Boolean).length, total: items.size };
 }
 
-function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Issues, schemas: SchemaCache) {
+function checkDecision(
+  store: RuleContext,
+  row: z.infer<typeof checkpoint>,
+  issues: Issues,
+  schemas: SchemaCache,
+) {
   const { tokens, output_tokens } = row.response;
   if (tokens !== undefined && output_tokens !== undefined && output_tokens > tokens)
     throw new Error("Output tokens exceed total tokens at " + row.id);
@@ -131,7 +136,7 @@ function decisionContract(row: z.infer<typeof checkpoint>): Contract {
   };
 }
 
-function grade(store: Store, input: unknown, schemas: SchemaCache) {
+export function grade(store: RuleContext, input: unknown, schemas: SchemaCache) {
   const rows = records.parse(input);
   const results = [];
   const contracts = new Map<string, Contract>();

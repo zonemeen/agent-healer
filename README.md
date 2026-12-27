@@ -103,6 +103,25 @@ One child process represents one task by default. For long-running services, sta
 
 For recorded runs, give each agent invocation its own parent span. Retries are counted per invocation. Overlapping failures of the same tool with the same arguments count as one attempt when timing is available. Older recordings without end times are checked in recorded order. Use named fields such as `{path: "report.txt"}` or Python's `path="report.txt"` for path checks. A bare positional string has no reliable field name.
 
+### Connect from TypeScript
+
+Run `pnpm pack` in the installed checkout. In your ESM agent project, run `pnpm add /path/to/agent-healer/agent-healer-0.1.1.tgz openai@7.82.1` with the actual path. Keep your existing OpenAI client version if installed. The example uses OpenAI JS 7.82.1.
+
+```ts
+import OpenAI from "openai";
+import { wrapOpenAI } from "agent-healer";
+
+const client = wrapOpenAI(new OpenAI());
+const { data, request_id } = await client.chat.completions.create({
+  model: process.env.HEALER_MODEL!,
+  messages: [{ role: "user", content: "What is the shipping policy?" }],
+}).withResponse();
+```
+
+Direct runs use the configured provider. Set your own model and credentials. To use your Codex plan, launch this wrapped program with `healer proxy --no-record -- <command>`. The proxy supplies the model name and local connection settings.
+
+The wrapper records non-streaming Chat Completions through `await`, `.withResponse()`, `.asResponse()` and `.parse()`. HTTP retries of one SDK request count as one step. With `.asResponse()` the caller gets the original response immediately and recording finishes when the copy has been read. Responses calls pass through without recording. For streaming Chat, let `healer proxy -- <command>` handle recording.
+
 ### Audit an existing runner
 
 A runner that already checks files, executed code or browser state can export [JSON checkpoints](examples/checkpoints.json) instead of routing traffic through a proxy. From this repository after `pnpm build`, try the synthetic packing example in a scratch directory.
@@ -121,6 +140,14 @@ All three commands intentionally exit with `1`. The first answer gives the corre
 - Supply unique checkpoint IDs, the original request and response, and deterministic checks written independently of the answer. The offline audit forbids model rubrics and makes zero model calls. It initializes the local workspace. Only `--save ID -m "reason"` stores a redacted case and its recording. Saving stops if redaction changes the verdict. Replace sensitive data with distinct synthetic values first and keep the source file private.
 - For plain Codex CLI generation use `replay: "codex-text"` with exactly the model, reasoning effort and two text messages shown in the example. Include the complete system instructions. Tools, media and response wrappers are unsupported in this mode. Other models and efforts can be audited offline. Native replay requires `gpt-6.2-sol` and `high`. Omit `replay` for ordinary chat requests.
 - Save each variation you want to protect. Failed cases sharing the same agent, task ID and identical checks each need three fresh passes during repair. Already passing cases remain regression checks. A verified decision still needs a full rerun in the original application before adoption.
+
+### Check what your assertions catch
+
+Run `./bin/healer probe examples/checkpoints.json` from the built checkout. The failing `packing-1` decision is skipped. For `packing-2`, removing a required field fails and inserting JSON whitespace passes. Changing the count from 28 to 29 also passes. The rule checks the type, so the runner still needs to verify the quantity.
+
+`probe` uses the same inputs and local rules as `audit`. It makes one change at a time to passing decisions. In `--json`, `contract` covers explicit violations, `format` covers formatting changes and `review` identifies changes that need independent evidence. For example, the probe tries changing one string, number and boolean separately in the first call's arguments or JSON reply. Check whether accepted edits such as a repeated call or a withdrawn answer are valid for your task. Variants never inherit the original task verdict.
+
+The command runs no model or tool and creates no workspace or cases. Exit `0` means the diagnostic completed. Invalid data or configuration returns `2`. Use `audit` to check the original task.
 
 ### Compare task outcomes
 
@@ -153,10 +180,20 @@ Both runs pass 1/2 checks. The candidate fixes `packing/units` but ships before 
 
 **Other recording formats.** Set a checkpoint's `protocol` to `responses` for OpenAI Responses or `anthropic` for Anthropic Messages and supply the [native request and completed response](test/recordings.test.mjs). Offline audit supports text and function calls with inline history. Supply the final response after streaming. Media, server-side history, built-in tools and provider-specific replay or `--save` are unsupported. No provider login is needed.
 
+The [submission example](examples/submission.mjs) counts synthetic commits by branch and operation ID. Both runs attempt the operation twice. A safe retry commits once, while a duplicate write commits twice. From the checkout root, the last command should return `1` for the `order-7-primary/commits` regression. Replace `duplicate` with `unavailable` to test missing evidence.
+
+```sh
+tmp="$(mktemp -d)"
+pnpm --silent exec node examples/submission.mjs retry > "$tmp/before.json"
+pnpm --silent exec node examples/submission.mjs duplicate > "$tmp/after.json"
+HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.json"
+```
+
 ## Command reference
 
 | Command | Behavior |
 | --- | --- |
+| `healer probe checkpoints.json` | Challenge passing decisions offline to identify gaps in your checks. |
 | `healer audit checkpoints.json` | Check existing decisions offline. Add `--save ID -m "reason"` to keep one case. |
 | `healer audit new.json --against old.json` | Compare paired runs offline and fail on any regression. |
 | `healer trace last --json` | Inspect a redacted trace. Replace `last` with a specific trace ID when several tasks share a workspace. |

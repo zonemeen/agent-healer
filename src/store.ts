@@ -41,6 +41,20 @@ export function safePath(root: string, file: string) {
   }
   return full;
 }
+export type RuleContext = Pick<Store, "root" | "path" | "config">;
+
+function configFrom(file: string) {
+  return configSchema.parse(parse(readFileSync(file, "utf8")));
+}
+
+// Standalone diagnostics should work in a read-only checkout, even without .eval.
+export function readRules(root = process.env.HEALER_ROOT || process.cwd()): RuleContext {
+  root = realpathSync(root);
+  const path = (file: string) => safePath(root, file);
+  const file = path(".eval/config.yaml");
+  return { root, path, config: existsSync(file) ? configFrom(file) : defaults };
+}
+
 export class Store {
   root: string;
   db: DatabaseSync;
@@ -83,7 +97,7 @@ export class Store {
     }
   }
   readConfig() {
-    return configSchema.parse(parse(this.read(".eval/config.yaml")!));
+    return configFrom(this.path(".eval/config.yaml"));
   }
   saveSpan(span: Span) {
     id.parse(span.agent_id);

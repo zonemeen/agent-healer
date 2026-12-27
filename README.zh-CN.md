@@ -103,6 +103,25 @@ healer trace last --json
 
 为每次 Agent 调用保留独立的父节点，重试就能按实例分别统计。有起止时间时，同一工具、同一参数的并发失败只算一次尝试。旧录制缺少结束时间时按录制顺序判断。路径检查需要 `{path: "report.txt"}` 或 Python 的 `path="report.txt"` 等具名字段，无法从单独的位置字符串推断字段名。
 
+### 从 TypeScript 接入
+
+在已安装依赖的仓库根目录运行 `pnpm pack`。在使用 ESM 的 Agent 项目里运行 `pnpm add /path/to/agent-healer/agent-healer-0.1.1.tgz openai@7.82.1`，将路径换成实际文件。已有 OpenAI 客户端时，沿用项目自己的版本。示例使用 OpenAI JS 7.82.1。
+
+```ts
+import OpenAI from "openai";
+import { wrapOpenAI } from "agent-healer";
+
+const client = wrapOpenAI(new OpenAI());
+const { data, request_id } = await client.chat.completions.create({
+  model: process.env.HEALER_MODEL!,
+  messages: [{ role: "user", content: "What is the shipping policy?" }],
+}).withResponse();
+```
+
+直接运行会使用客户端配置的提供商，请自行设置模型和凭据。用 Codex 套餐时，通过 `healer proxy --no-record -- <command>` 启动这个已包装的程序，代理会注入模型名和本地连接信息。
+
+包装器录制非流式 Chat Completions，支持普通 `await`、`.withResponse()`、`.asResponse()` 和 `.parse()`。同一次 SDK 请求的 HTTP 重试算一步。`.asResponse()` 会先交还原始响应，副本读完后才录制。Responses 仍由原客户端处理，包装器不会录制。流式 Chat 请让代理负责录制，使用 `healer proxy -- <command>`。
+
 ### 接入已有评测程序
 
 如果项目已经能核对交付文件、执行结果或浏览器状态，可以直接导出 [JSON 检查点](examples/checkpoints.json)。在仓库根目录执行 `pnpm build` 后，用一个临时目录试跑合成的装箱示例。
@@ -121,6 +140,14 @@ cd "$(mktemp -d)"
 - 每个检查点使用唯一 ID，附带原始请求、回答和独立于回答制定的检查条件。离线审查不使用语义裁判，也不调用模型。它会初始化本地工作区，只有指定 `--save ID -m "原因"` 才会保存该条脱敏用例及录制。若脱敏改变判定，保存会中止。请先用彼此可区分的合成数据替换敏感内容，并妥善保管原文件。
 - 对原生 Codex CLI 文本生成，按示例设置 `replay: "codex-text"`。请求中只包含模型、推理强度、完整系统指令和用户输入两段文本。该模式不接受工具、多媒体或额外回复格式。其他模型和强度可以离线审查，原生实时复测只接受 `gpt-6.2-sol` 和 `high`。普通聊天请求可省略 `replay`。
 - 逐条保存希望覆盖的不同问法。同一 Agent、同一任务 ID、检查条件相同且原本未通过的用例，在修复时每条都要独立跑过 3 次。已经通过的用例继续防回退。采纳改动前仍需回原项目重跑完整业务流程。
+
+### 检查断言能否识别错误
+
+在已构建的仓库根目录执行 `./bin/healer probe examples/checkpoints.json`。`packing-1` 原本就未通过，跳过。`packing-2` 删除必填字段时失败，只增加 JSON 空白时通过，把数量从 28 改成 29 也通过。这说明原检查只约束了类型，需要业务方独立核对实际数量。
+
+`probe` 读取与 `audit` 相同的格式和本地规则，只对通过的决策做单点改动。`--json` 将明确违规、格式变化和待复核项分为 `contract`、`format`、`review`。例如对首个工具调用参数或 JSON 回复，分别尝试改一个字符串、一个数字和一个布尔值。重复调用、撤回答案等仍被接受时应回查业务依据。原任务的结果不会转给变体。
+
+命令不调用模型或工具，不创建工作区，也不保存用例。退出码 `0` 表示诊断完成，`2` 表示输入或配置错误。用 `audit` 判断原任务是否通过。
 
 ### 比较两版的业务结果
 
@@ -153,10 +180,20 @@ cd "$(mktemp -d)"
 
 **其他录制格式**　检查点可设置 `protocol: "responses"` 或 `protocol: "anthropic"`，传入 [OpenAI Responses 或 Anthropic Messages 的原始请求与完整响应](test/recordings.test.mjs)。仅离线核对文本和函数调用，历史需要随请求提供。流式请求请先收齐最终响应。暂不支持多媒体、服务端隐藏历史、平台内置工具、原协议重放或 `--save`。无需登录这些平台。
 
+[提交示例](examples/submission.mjs)从合成提交记录按分支和操作 ID 计数。同样发起两次尝试，安全重试只提交一次，重复写入会产生两次提交。在仓库根目录运行以下命令，最后一条应返回 `1`，报告 `order-7-primary/commits` 退步。将 `duplicate` 换成 `unavailable` 可检查缺少回读的情况。
+
+```sh
+tmp="$(mktemp -d)"
+pnpm --silent exec node examples/submission.mjs retry > "$tmp/before.json"
+pnpm --silent exec node examples/submission.mjs duplicate > "$tmp/after.json"
+HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.json"
+```
+
 ## 常用命令
 
 | 命令 | 用途 |
 | --- | --- |
+| `healer probe checkpoints.json` | 离线试改通过的决策，找出需要复核的断言。 |
 | `healer audit checkpoints.json` | 离线复核已有决策。加 `--save ID -m "原因"` 保存指定用例。 |
 | `healer audit new.json --against old.json` | 离线配对两版结果，有任一新增退步就返回失败。 |
 | `healer trace last --json` | 查看脱敏轨迹。多任务共用工作区时，可把 `last` 换成具体的轨迹 ID。 |
