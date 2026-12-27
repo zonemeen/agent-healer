@@ -54,6 +54,7 @@ export interface Span {
   source: string;
   kind: "llm" | "agent" | "tool" | "node";
   started: number;
+  ended?: number;
   request?: Request;
   base_request?: Request;
   response?: Decision;

@@ -563,12 +563,14 @@ test("tool spans and model calls enforce the same limits on named arguments", as
   const inside = { path: "relative.txt" };
   for (const [source, input, blocked] of [
     ["ts", [outside], true],
+    ["ts", [outside, "title"], true],
     ["ts", [inside], false],
     ["ts", ["../untyped"], false],
     ["python", { args: [], kwargs: outside }, true],
     ["python", { args: ["title"], kwargs: outside }, true],
     ["python", { args: [], kwargs: inside }, false],
     ["python", { args: [outside], kwargs: {} }, true],
+    ["python", { args: [outside], kwargs: { title: "report" } }, true],
     ["pi", outside, true],
     ["langchain", inside, false],
     ["external", { args: [], kwargs: outside }, false],
@@ -645,6 +647,43 @@ test("complete trace steps do not also charge seeded assistant history", async (
   assert.equal((await judge(s, fake(), c, req, d)).pass, false);
   s.config.max_steps = 1;
   assert.equal((await runCase(s, fake(), c, { recorded: true })).stage, "invariant");
+  const agent = record(s, undefined, undefined, { kind: "agent" });
+  const one = record(s, req, answer(), { trace_id: agent.trace_id, parent_span_id: agent.span_id });
+  c.source = { trace_id: one.trace_id, span_id: one.span_id, step: 1 };
+  assert.ok((await runCase(s, fake(), c, { recorded: true })).pass);
+  const two = record(s, req, d, { trace_id: agent.trace_id, parent_span_id: agent.span_id });
+  c.source = { trace_id: two.trace_id, span_id: two.span_id, step: 2 };
+  s.config.max_steps = 2;
+  const partial = await runCase(s, fake(), c, { recorded: true });
+  assert.equal(partial.usage.tokens, undefined);
+  assert.equal(partial.scope, "decision");
+  assert.ok(partial.pass);
+});
+
+test("overlapping tool failures and serial host retries in one model turn are distinct", async (t) => {
+  const s = workspace(t);
+  for (const [starts, pass] of [
+    [[1, 2, 3], true],
+    [[1, 4, 7], false],
+    [[1, 2, 6, 9], false],
+  ]) {
+    const first = record(s);
+    const { trace_id } = first;
+    for (const started of starts)
+      record(s, undefined, undefined, {
+        trace_id,
+        kind: "tool",
+        name: "lookup",
+        input: { q: "abc" },
+        output: { ok: false },
+        started,
+        ended: started + 3,
+        parent_span_id: first.span_id,
+      });
+    const c = fixture({ contains: ["ok"] });
+    c.source = { trace_id, span_id: first.span_id, step: 1 };
+    assert.equal((await runCase(s, fake(), c, { recorded: true })).pass, pass);
+  }
 });
 
 test("parallel tool calls in a single turn are not sequential retries", async (t) => {

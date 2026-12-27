@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Store } from "./store.js";
 import { request, type Span } from "./protocol.js";
 import { prepare, snapshots } from "./assets.js";
+const now = () => performance.timeOrigin + performance.now();
 
 // Only depend on the public extension hooks, not a particular package name or Pi installation.
 interface Pi {
@@ -38,7 +39,7 @@ export default function extension(pi: Pi) {
     trace_id,
     span_id: randomUUID(),
     parent_span_id: previous,
-    started: Date.now(),
+    started: kind === "tool" ? now() : Date.now(),
     commit,
   });
   pi.on("agent_start", (_, ctx) => start(ctx.cwd));
@@ -82,7 +83,12 @@ export default function extension(pi: Pi) {
   pi.on("tool_execution_end", (event) => {
     const span = tools.get(event.toolCallId);
     if (span)
-      store!.saveSpan({ ...span, output: event.result, error: event.isError ? "tool failed" : undefined });
+      store!.saveSpan({
+        ...span,
+        ended: now(),
+        output: event.result,
+        error: event.isError ? "tool failed" : undefined,
+      });
     tools.delete(event.toolCallId);
   });
   pi.on("session_shutdown", () => {

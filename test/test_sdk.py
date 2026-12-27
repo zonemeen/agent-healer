@@ -77,6 +77,7 @@ class AdapterTest(unittest.TestCase):
         self.assertTrue(all(s["agent_id"] == "docs" for s in spans))
         self.assertEqual(spans[0]["parent_span_id"], spans[2]["span_id"])
         self.assertEqual(spans[1]["parent_span_id"], spans[2]["span_id"])
+        self.assertGreaterEqual(spans[1]["ended"], spans[1]["started"])
         self.cli(
             "flag", "last", "-m", "read version", "--id", "docs", "--must-call", "read", "--args", "VERSION"
         )

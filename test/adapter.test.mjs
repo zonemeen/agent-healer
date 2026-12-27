@@ -164,6 +164,8 @@ test("the recorded TS tool envelope preserves named path checks without executin
     await api.chat.completions.create(request());
   });
   await run();
+  const action = s.trace().find((event) => event.kind === "tool");
+  assert.ok(action.ended >= action.started);
   const c = await flag(s, fake(), "last", "Check response", { step: 2, contains: "ready" });
   const result = await runCase(s, fake(), c, { recorded: true });
   assert.equal(result.scope, "recorded-trace");

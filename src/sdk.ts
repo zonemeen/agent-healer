@@ -7,11 +7,13 @@ import { request, id, type Span } from "./protocol.js";
 export type { Case, Request, Decision, Span } from "./protocol.js";
 type Scope = { agent_id: string; trace_id: string; parent_span_id?: string };
 const context = new AsyncLocalStorage<Scope>();
+const now = () => performance.timeOrigin + performance.now();
 const initial = () => ({
   agent_id: process.env.HEALER_AGENT_ID || "main",
   trace_id: process.env.HEALER_TRACE_ID || randomUUID(),
 });
 function persist(span: Span) {
+  if (span.kind === "tool") span.ended = now();
   const store = new Store();
   try {
     store.saveSpan(span);
@@ -33,7 +35,7 @@ function wrap(kind: "agent" | "tool", name: string) {
         source: "ts",
         ...scope,
         span_id: randomUUID(),
-        started: Date.now(),
+        started: now(),
         input: args,
       };
       if (kind === "agent") span.agent_id = id.parse(name);

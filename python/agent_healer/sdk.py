@@ -60,6 +60,8 @@ def _serialize(obj):
 
 
 def _save(span):
+    if span["kind"] == "tool":
+        span["ended"] = _now()
     _folder()
     db = _file(".eval/local.db")
     for suffix in ("-shm", "-wal", "-journal"):
@@ -77,7 +79,7 @@ def _save(span):
 
 
 def _now():
-    return time.time_ns() // 1_000_000
+    return time.time_ns() / 1_000_000
 
 
 def _trace():
