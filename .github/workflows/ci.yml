@@ -1,0 +1,54 @@
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { node: "22", python: "3.10" }
+          - { node: "24", python: "3.12" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.8"
+          enable-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm check
+      - run: pnpm test
+      - name: Test the Python SDK
+        run: |
+          uv venv --python "${{ matrix.python }}"
+          uv build python --out-dir "$RUNNER_TEMP"
+          uv pip install "$RUNNER_TEMP"/*.whl
+          .venv/bin/python -c 'import agent_healer'
+          PATH="$PWD/.venv/bin:$PATH" pnpm run test:python
+      - name: Install the CLI in an empty project
+        env:
+          HEALER_BACKEND: offline
+        run: |
+          pnpm pack --pack-destination "$RUNNER_TEMP"
+          cd "$(mktemp -d)"
+          echo '{"name":"consumer","private":true,"packageManager":"pnpm@11.9.0"}' > package.json
+          pnpm add -D "$RUNNER_TEMP"/agent-healer-*.tgz
+          node --input-type=module -e 'import { wrapOpenAI } from "agent-healer"'
+          node --input-type=commonjs -e 'require("agent-healer")'
+          pnpm exec healer doctor
+          pnpm exec healer init --example
+          pnpm exec healer audit .eval/example.json
+          pnpm exec healer probe .eval/example.json

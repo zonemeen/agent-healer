@@ -2,7 +2,7 @@
   "name": "agent-healer",
   "version": "0.2.0",
   "license": "MIT",
-  "description": "Turn AI agent failures into replayable regression tests and verify prompt and tool description changes with Codex.",
+  "description": "Turn agent failures into regression tests, audit recordings offline and verify fixes with Codex or a Chat Completions endpoint.",
   "homepage": "https://github.com/zonemeen/agent-healer#readme",
   "repository": {
     "type": "git",

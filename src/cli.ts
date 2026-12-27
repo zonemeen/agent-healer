@@ -1,10 +1,12 @@
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { audit } from "./audit.js";
+import { doctor } from "./doctor.js";
 import { probe } from "./probe.js";
 import { parseArgs } from "node:util";
 import { Store, passedKey, readRules } from "./store.js";
 import { id, type Result } from "./protocol.js";
-import { Codex, requireCalls } from "./model.js";
+import { requireCalls } from "./model.js";
+import { checkReplay, inference } from "./backend.js";
 import { proxy } from "./proxy.js";
 import { flag, calibrate } from "./cases.js";
 import { runCase } from "./judge.js";
@@ -12,8 +14,9 @@ import { heal, apply, batch } from "./heal.js";
 import { clean, scrub } from "./privacy.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const help = `Agent Healer ${version}  ·  Codex gpt-6.2-sol / high
+const help = `Agent Healer ${version}  ·  HEALER_BACKEND=offline | codex (default) | openai
 
+healer doctor [--live]
 healer init [--example]
 healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
 healer trace [last|trace_id]
@@ -29,7 +32,10 @@ Optional explicit checks for flag and calibrate
   --must-call TOOL [--args LITERAL] [--before TOOL]
   --forbid TOOL  --contains TEXT  --rubric QUESTION (repeatable)
 
-Use --json for structured output. --max-calls N caps Codex requests per command.
+Use HEALER_BACKEND=offline to disable model calls. For openai, set
+HEALER_OPENAI_BASE_URL, HEALER_OPENAI_MODEL and HEALER_OPENAI_API_KEY in the environment.
+doctor --live checks settings or login without calling a model.
+Use --json for structured output. --max-calls N caps model requests per command.
 --against fails on new regressions. Omit it to require every check to pass.
 --holdout reserves a case for the final check after a candidate passes development cases.
 --recorded grades the captured decision. heal rechecks the target live before proposing a change.
@@ -70,6 +76,7 @@ export async function main(argv: string[]) {
       help: { type: "boolean", short: "h" },
       json: { type: "boolean" },
       example: { type: "boolean" },
+      live: { type: "boolean" },
       smoke: { type: "boolean" },
       holdout: { type: "boolean" },
       recorded: { type: "boolean" },
@@ -99,6 +106,7 @@ export async function main(argv: string[]) {
   if (
     extra.length ||
     (o.example && action !== "init") ||
+    (o.live && action !== "doctor") ||
     (o.save !== undefined && action !== "audit") ||
     (o.against !== undefined && (action !== "audit" || !o.against || o.save !== undefined)) ||
     (o.holdout && action !== "flag" && !(action === "audit" && o.save)) ||
@@ -106,6 +114,18 @@ export async function main(argv: string[]) {
     (ref && ["init", "apply", "proxy"].includes(action))
   )
     throw new Error("Unexpected argument. Use healer --help.");
+  if (action === "doctor") {
+    if (ref || Object.keys(o).some((key) => key !== "json" && key !== "live"))
+      throw new Error("Use healer doctor [--live] [--json]");
+    const start = Date.now();
+    const data = doctor(!!o.live);
+    const stats = { calls: 0, tokens: 0, elapsed_ms: Date.now() - start };
+    if (o.json) console.log(JSON.stringify({ version, data, stats }, null, 2));
+    else
+      for (const { name, status, detail } of data)
+        console.log(status.toUpperCase() + " · " + name + " · " + detail);
+    return data.some((c) => c.status === "error") ? 2 : 0;
+  }
   const read = (filename: string) => JSON.parse(readFileSync(filename, "utf8"));
   if (action === "probe") {
     if (!ref || Object.keys(o).some((key) => key !== "json"))
@@ -137,35 +157,47 @@ export async function main(argv: string[]) {
   if (!["init", "proxy", "trace", "audit", "flag", "test", "heal", "apply", "calibrate"].includes(action))
     throw new Error("Unknown command. Use healer --help.");
   const store = new Store();
-  const model = new Codex(store.config, positive(o["max-calls"], store.config.max_calls));
-  const start = Date.now();
-  const print = (data: unknown, lines: string[], details?: object) => {
-    const stats = {
-      model: store.config.model,
-      effort: store.config.effort,
-      calls: model.calls,
-      tokens: model.tokens,
-      elapsed_ms: Date.now() - start,
-    };
-    if (o.json) console.log(JSON.stringify(scrub({ data, stats, ...details }, store.root), null, 2));
-    else {
-      for (const line of lines) console.log(clean(line, store.root));
-      if (stats.calls)
-        console.log(
-          stats.model +
-            " / " +
-            stats.effort +
-            " · " +
-            stats.calls +
-            " calls · " +
-            (stats.elapsed_ms / 1000).toFixed(1) +
-            "s",
-        );
-    }
-  };
   try {
+    const model = inference(store.config, positive(o["max-calls"], store.config.max_calls));
+    const label =
+      model.backend === "codex"
+        ? model.modelName + " / " + store.config.effort
+        : model.backend === "offline"
+          ? "offline"
+          : "openai · " + (model.modelName || "model not set");
+    const start = Date.now();
+    const print = (data: unknown, lines: string[], details?: object) => {
+      const stats = {
+        backend: model.backend,
+        model: model.modelName,
+        effort: model.backend === "codex" ? store.config.effort : undefined,
+        calls: model.calls,
+        tokens: model.tokens,
+        elapsed_ms: Date.now() - start,
+      };
+      if (o.json) console.log(JSON.stringify(scrub({ data, stats, ...details }, store.root), null, 2));
+      else {
+        for (const line of lines) console.log(clean(line, store.root));
+        if (stats.calls)
+          console.log(
+            clean(label, store.root) +
+              " · " +
+              stats.calls +
+              " calls · " +
+              (stats.elapsed_ms / 1000).toFixed(1) +
+              "s",
+          );
+      }
+    };
+    if (
+      model.backend !== "codex" &&
+      (action === "proxy" || action === "heal" || (action === "test" && !o.recorded))
+    )
+      model.ready();
     if (action === "init") {
-      const lines = ["Ready · .eval/config.yaml · " + store.config.model + " / " + store.config.effort];
+      const lines = ["Ready · .eval/config.yaml · " + label];
+      const { model: codexModel, effort, ...settings } = store.config;
+      const config = model.backend === "codex" ? store.config : settings;
       if (o.example) {
         const path = ".eval/example.json";
         const file = store.path(path);
@@ -182,9 +214,9 @@ export async function main(argv: string[]) {
           "healer audit " + path,
           "healer probe " + path,
         );
-        print(store.config, lines, { example: { path, created } });
+        print(config, lines, { example: { path, created } });
       } else {
-        print(store.config, [...lines, "Try the offline example with healer init --example"]);
+        print(config, [...lines, "Try the offline example with healer init --example"]);
       }
       return 0;
     }
@@ -313,7 +345,10 @@ export async function main(argv: string[]) {
       if (!cases.length) throw new Error("No matching cases.");
       const repeat = positive(o.repeat, 1)!;
       if (repeat > 1 && o.recorded) throw new Error("Repeated trials require live inference.");
-      if (!o.recorded) requireCalls(model, repeat * cases.length, "Decision replay");
+      if (!o.recorded) {
+        checkReplay(model, cases);
+        requireCalls(model, repeat * cases.length, "Decision replay");
+      }
       const results = await batch(
         cases.flatMap((c) => Array.from({ length: repeat }, () => c)),
         (c) => runCase(store, model, c, { recorded: o.recorded, fresh: repeat > 1 }),
@@ -389,7 +424,7 @@ export async function main(argv: string[]) {
       print(report, lines);
       return ["verified", "no-failure"].includes(report.status) ? 0 : 1;
     }
-    const applied = apply(store);
+    const applied = apply(store, model);
     print(applied, ["Applied " + applied.file + " for " + applied.target]);
     return 0;
   } finally {

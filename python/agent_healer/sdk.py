@@ -59,6 +59,18 @@ def _serialize(obj):
     return str(obj)
 
 
+def _mask_key(value, key):
+    if isinstance(value, str):
+        if value == key:
+            return "<SECRET>"
+        return value.replace(key, "<SECRET>") if len(key) >= 8 else value
+    if isinstance(value, list):
+        return [_mask_key(item, key) for item in value]
+    if isinstance(value, dict):
+        return {_mask_key(k, key): _mask_key(v, key) for k, v in value.items()}
+    return value
+
+
 def _save(span):
     if span["kind"] == "tool":
         span["ended"] = _now()
@@ -67,6 +79,11 @@ def _save(span):
     for suffix in ("-shm", "-wal", "-journal"):
         _file(".eval/local.db" + suffix)
     db.touch(mode=0o600, exist_ok=True)
+    data = json.dumps(span, default=_serialize, ensure_ascii=False)
+    key = os.getenv("HEALER_OPENAI_API_KEY")
+    if key:
+        span = _mask_key(json.loads(data), key)
+        data = json.dumps(span, ensure_ascii=False)
     with closing(sqlite3.connect(db, timeout=5)) as conn, conn:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute(
@@ -74,7 +91,7 @@ def _save(span):
         )
         conn.execute(
             "INSERT INTO spans VALUES(?,?,?)",
-            (span["span_id"], span["trace_id"], json.dumps(span, default=_serialize, ensure_ascii=False)),
+            (span["span_id"], span["trace_id"], data),
         )
 
 

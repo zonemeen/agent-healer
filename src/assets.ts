@@ -184,7 +184,7 @@ export function propose(store: Store, c: Case, d: Prescription): Change {
 }
 
 // A verified result is only valid for this exact set of cases, configuration and active instructions.
-export function stateHash(store: Store, cases: Case[]) {
+export function stateHash(store: Store, cases: Case[], identity?: string) {
   if (!isDeepStrictEqual(store.config, store.readConfig()))
     throw new Error("Configuration changed. Reload the workspace and run healer heal again.");
   const files = new Set([overrides]);
@@ -196,6 +196,7 @@ export function stateHash(store: Store, cases: Case[]) {
   }
   return digest([
     store.config,
+    identity,
     cases.map((c) => [c, digest(replayRequest(store, c))]),
     [...files].sort().map((f) => [f, store.read(f) ?? null]),
   ]);

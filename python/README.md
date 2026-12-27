@@ -1,6 +1,8 @@
 # Agent Healer for Python
 
-Record an agent's decisions in a local workspace. Use the [Agent Healer CLI](https://github.com/zonemeen/agent-healer#quick-start) to inspect traces, save regression cases and compare results. The recorder requires Python 3.10+ and PyYAML. The CLI runs separately on Node.js 22.19+.
+Record an agent's decisions in a local workspace. Use the [Agent Healer CLI](https://github.com/zonemeen/agent-healer#quick-start) to inspect traces, save regression cases and compare results. The recorder requires Python 3.10+ and PyYAML. The CLI runs separately on Node.js 22.19+. Recording needs neither Node nor Codex.
+
+For deterministic checks, set `HEALER_BACKEND=offline` when running the CLI. The SDK keeps your own application's provider settings. For live replay and repair, [choose a backend](https://github.com/zonemeen/agent-healer#choose-a-backend). Use Codex with ChatGPT or supply `HEALER_OPENAI_BASE_URL`, `HEALER_OPENAI_MODEL` and `HEALER_OPENAI_API_KEY` to the CLI with `HEALER_BACKEND=openai`. Keep credentials out of the project. `healer doctor --live` checks local settings without calling a model.
 
 ## Record an existing client
 

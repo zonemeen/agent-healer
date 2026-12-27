@@ -10,7 +10,7 @@
 
 用一个正确答案检查评测规则。3 箱货，每箱 9 件，Agent 回答 27 件。如果它答成 28 件，你的测试能发现吗？
 
-需要 Node.js 22.19+ 和 pnpm，以下命令使用 [GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0) 里的预编译包。首次安装依赖需要联网，运行示例无需模型账号、密钥或克隆源码。
+需要 Node.js 22.19+ 和 pnpm，以下命令使用 [GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0) 里的预编译包。首次安装依赖需要联网，示例可离线运行，无需安装 Codex、登录模型账号、提供密钥或克隆源码。
 
 ```sh
 pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent-healer-0.2.0.tgz
@@ -21,11 +21,40 @@ pnpm exec healer probe .eval/example.json
 
 `audit` 显示 `1/1` 通过。`probe` 显示 `quantity · output-number · accepted`，因为规则只检查整数类型。在 `.eval/example.json` 中把 `"units": { "type": "integer" }` 改成 `"units": { "type": "integer", "const": 27 }`，再运行最后两行。原答案仍通过，错误数量会被拒绝。真实项目的期望值应来自独立数据。
 
+`init --example` 会保留已有示例，不会把演示数据加入回归集。用 `HEALER_BACKEND=offline pnpm exec healer doctor` 检查 Node、SQLite、配置和工作区，不会创建文件。
+
 | 接入目标 | 下一步 |
 | --- | --- |
 | 复用项目已有的判分结果 | 导出 [JSON 检查点](#接入已有评测程序)，用 `audit` 比较两次运行。 |
 | 保留现有模型 | 用 [TypeScript](#从-typescript-接入) 或 [Python](#从-python-接入) SDK 包装客户端。 |
-| 改用 Codex 实跑 | [用本地代理启动](#接到自己的-agent)，需要已登录的 Codex CLI。 |
+| 实时回放或修复 | [选择推理后端](#选择推理后端)，对已保存的用例执行 `test` 或 `heal`。 |
+
+## 选择推理后端
+
+安装、初始化、SDK 录制、`audit`、`probe` 和没有语义评分的 `test --recorded` 都无需安装或登录 Codex。SDK 沿用业务客户端的模型连接，业务程序自身的调用仍会照常发生。
+
+| `HEALER_BACKEND` | Healer 的行为 | `doctor --live` 检查什么 |
+| --- | --- | --- |
+| `offline` | 禁止 Healer 调用模型。标记用例时可显式写 `flag last --contains READY -m "检查状态"`。 | 返回 `2`，提示当前模式禁用实时推理。 |
+| `codex`，默认 | 使用 Codex CLI 的 ChatGPT 登录、`gpt-6.2-sol` 和 `high` 推理强度。实时调用消耗套餐额度。 | 检查本机 ChatGPT 登录。普通 `doctor` 发现缺少 CLI 或登录时只会警告。 |
+| `openai` | 使用你指定的 Chat Completions 兼容服务，无需 Codex。调用可能产生费用。 | 在本地校验下方三项配置。 |
+
+两种 `doctor` 都不发模型请求，也不验证远端是否可用。使用兼容服务时，通过密钥管理器向当前进程注入 `HEALER_OPENAI_API_KEY`。填写含版本路径的服务地址和实际可用的模型名。以下以本地服务为例。
+
+```sh
+export HEALER_BACKEND=openai
+export HEALER_OPENAI_BASE_URL=http://127.0.0.1:8000/v1
+export HEALER_OPENAI_MODEL=your-model
+# 另通过环境变量注入 HEALER_OPENAI_API_KEY
+pnpm exec healer doctor --live
+```
+
+Healer 会在地址后追加 `/chat/completions`，使用 Bearer 认证，以指定的模型覆盖录制中的模型名。远端必须使用 HTTPS，只有本机回环地址可用 HTTP。不会跟随重定向、自动切换服务商或沿用业务项目的 `OPENAI_*` 设置。请勿把密钥写进 YAML、提示词或仓库。`.eval/config.yaml` 中的 `model` 和 `effort` 只用于 Codex。
+
+想试一次实时调用，可在新目录完成快速开始后，用 `pnpm exec healer audit .eval/example.json --save quantity -m "检查件数"` 保存用例，再运行 `pnpm exec healer test quantity --max-calls 1`。复核录制时请保留本地数据库，在 `test` 命令上加 `--recorded`。
+
+- 实时回放支持单个非流式文本或函数调用响应。自动从反馈生成检查、语义评分、诊断和 `heal` 还要求服务支持 `response_format: {"type":"json_object"}` 并返回符合结构要求的 JSON。[兼容性测试](test/backend.test.mjs) 使用本地模拟 HTTP 服务，接入真实数据前请核实所选服务的能力。
+- 带语义评分的 `test --recorded` 仍可能调用模型，`heal --recorded` 仍需实时验证。更换后端、服务地址或模型时，语义评分缓存分开计算，旧的修复审批失效。原生 `codex-text` 回放只支持 Codex 后端。
 
 ## 从源码复跑完整演示
 
@@ -40,16 +69,16 @@ pnpm demo
 
 演示会复核 4 次已归档的修复和 9 条合并用例。每次修复应显示 **3/3**，最后一行应显示 **9/9**。首次合并时通过了 8/9，人工在 Pi 的工具说明里补充了读取顺序，最后一条才通过。
 
-如需重新请求模型，请先用有权访问 **`gpt-6.2-sol`、推理强度 `high`** 的 ChatGPT 账号登录 Codex CLI。下面的实时回放会消耗套餐额度，最多调用模型 10 次。
+如需复现最初的 Codex 实测，请先用有权访问 **`gpt-6.2-sol`、推理强度 `high`** 的 ChatGPT 账号登录 Codex CLI。下面的实时回放会消耗套餐额度，最多调用模型 10 次。
 
 ```sh
 codex login status
-pnpm run replay:live
+HEALER_BACKEND=codex pnpm run replay:live
 ```
 
 ## 从一条轨迹到一次修复
 
-下面用[商城客服示例](examples/support.py)演示完整流程。需要 Python 3.12 和 [uv](https://docs.astral.sh/uv/)。从仓库根目录开始，命令会新建临时工作区，向客服询问现货的发货时间。示例中唯一的业务工具只读取内存中的政策表。
+请先选好实时推理后端。下面用[商城客服示例](examples/support.py)演示完整流程。需要 Python 3.12 和 [uv](https://docs.astral.sh/uv/)。从仓库根目录开始，命令会新建临时工作区，向客服询问现货的发货时间。示例中唯一的业务工具只读取内存中的政策表。
 
 ```sh
 pnpm build
@@ -101,7 +130,7 @@ healer test
 
 ## 接到自己的 Agent
 
-在按快速开始安装好 CLI 的项目中，运行下面的命令。将 `python3 my_agent.py` 替换为实际启动命令。代理将请求交给本机 Codex CLI，消耗模型额度。应用仍能调用真实业务工具，请先用测试环境。
+在按快速开始安装好 CLI 的项目中，运行下面的命令。将 `python3 my_agent.py` 替换为实际启动命令。代理将请求交给所选实时推理后端，可能产生费用。应用仍能调用真实业务工具，请先用测试环境。
 
 ```sh
 pnpm exec healer proxy -- python3 my_agent.py
@@ -117,7 +146,7 @@ pnpm exec healer trace last --json
 | [LangChain / LangGraph](examples/support.py) | 使用 `callback.instrument(model)`，调用时传入 `config={"callbacks": [callback]}`，录制图节点、工具和模型步骤。 |
 | [Pi](examples/pi.mjs) | 加载 `dist/pi.js`。只读示例使用临时配置，仅启用 `read` 工具。 |
 
-如果希望 SDK 或扩展负责录制和加载规则，同时由 Codex 推理，可用 `healer proxy --no-record -- <command>`。实时代理支持 Chat Completions 的文本和函数工具，整步生成后再按 SSE 分块返回。
+如果希望 SDK 或扩展负责录制和加载规则，同时使用所选后端推理，可用 `healer proxy --no-record -- <command>`。实时代理支持 Chat Completions 的文本和函数工具，整步生成后再按 SSE 分块返回。
 
 如果函数只有固定的必填字符串字段，Codex 适配器会先接收参数对象，再统一编码一次，保留文档中的引号与换行。带可选字段、动态字段或混合类型的工具仍使用 JSON 字符串。录制文件继续沿用 Chat Completions 格式。
 
@@ -140,7 +169,7 @@ const { data, request_id } = await client.chat.completions.create({
 }).withResponse();
 ```
 
-直接运行会使用客户端配置的提供商，请自行设置模型和凭据。用 Codex 套餐时，通过 `healer proxy --no-record -- <command>` 启动这个已包装的程序，代理会注入模型名和本地连接信息。
+直接运行会使用客户端配置的提供商，请自行设置模型和凭据。想通过 Healer 选择后端时，用 `healer proxy --no-record -- <command>` 启动这个已包装的程序，代理会注入模型名和本地连接信息。
 
 包装器录制非流式 Chat Completions，支持普通 `await`、`.withResponse()`、`.asResponse()` 和 `.parse()`。同一次 SDK 请求的 HTTP 重试算一步。`.asResponse()` 会先交还原始响应，副本读完后才录制。Responses 仍由原客户端处理，包装器不会录制。流式 Chat 请让代理负责录制，使用 `healer proxy -- <command>`。
 
@@ -227,10 +256,18 @@ pnpm --silent exec node examples/submission.mjs duplicate > "$tmp/after.json"
 HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.json"
 ```
 
+### 在 GitHub Actions 中拦截退步
+
+将 [示例工作流](examples/agent-checks.yml) 复制到业务仓库的 `.github/workflows/agent-checks.yml`，提交安装后的 `package.json` 和 `pnpm-lock.yaml`。用测试程序导出不含敏感信息的 `checkpoints.json`。也可以先复制[最小示例](examples/quickstart.json)验证流程。工作流不需要模型密钥。
+
+`audit` 在任何断言失败时拦截合并检查。只想拦截新增退步时，将最后一行改为 `pnpm exec healer audit checkpoints.json --against baseline.json`。两份记录需使用同一组输入、标识和预期。请将原始数据库保留在本地。
+
 ## 常用命令
 
 | 命令 | 用途 |
 | --- | --- |
+| `healer doctor [--live]` | 检查所选后端的本地条件。加 `--live` 时要求已配置实时推理后端。 |
+| `healer init [--example]` | 初始化工作区。可选生成 `.eval/example.json`，保留已有文件。 |
 | `healer probe checkpoints.json` | 离线试改通过的决策，找出需要复核的断言。 |
 | `healer audit checkpoints.json` | 离线复核已有决策。加 `--save ID -m "原因"` 保存指定用例。 |
 | `healer audit new.json --against old.json` | 离线配对两版结果，有任一新增退步就返回失败。 |
@@ -263,7 +300,7 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 
 - **本地文件**　`.eval/config.yaml` 保存预算、禁用工具和提示词映射。分享前请复查 `.eval/cases/`、`.eval/tool-overrides.yaml`、`.eval/rules/` 和 `.eval/skills/`。`.eval/local.db` 及其 SQLite 辅助文件可能保存原始请求、响应与补丁证据，请勿提交或转发。
 - **提示词改动**　可用 `bindPrompt("orders", "system.md")` 或 `bind_prompt("orders", "system.md")` 绑定工作区内的 `.md` 或 `.txt` 文件，不支持符号链接。独立规则、工具说明和 [Skill](examples/skills/pi/rule-a48ba4a30e/SKILL.md) 需要代理、包装器或扩展继续加载。Skill 可指定 1 到 5 个触发短语，按最后一条用户消息做不区分大小写的字面匹配。
-- **在线请求**　Healer 通过 `codex exec` 使用本机 ChatGPT 登录。消息、历史工具回执、工具定义和相关诊断证据可能发往模型服务。系统会尝试遮盖常见密钥、个人信息和本机路径，仍有遗漏或改变模型决策的可能。请使用测试数据和受限权限。真实 Agent 会执行工具，可能改变业务状态。
+- **在线请求**　消息、历史工具回执、工具定义和相关诊断证据可能发往所选后端。系统会尝试遮盖常见密钥、个人信息和本机路径，仍有遗漏或改变模型决策的可能。请使用测试数据和受限权限。真实 Agent 会执行工具，可能改变业务状态。
 - **回放上下文**　恢复早先消息和工具回执不会增加调用次数，可能增加输入 token。文件、图片和音频附件会被省略。如只希望回放已保存的对话，请把审阅过的 YAML 和所需指令文件复制到不含录制数据库的新工作区。
 - **调用上限**　每条命令默认最多调用模型 32 次，可用 `--max-calls N` 调整。共 `N` 条用例，其中 `H` 条留出，首轮成功修复至少需要 `2N − H + 3` 次实时调用，使用录制基线时至少需要 `N + 4` 次。开发用例中同一目标每多一种未通过的问法，每轮需再调用 2 次。额外对照、语义判分和重试另计。
 
@@ -271,6 +308,7 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 
 | 测试轮次 | 结果 |
 | --- | --- |
+| [后端测试](test/backend.test.mjs) | 在清空可执行文件搜索路径的环境中，验证离线录制、本地 Chat Completions 端点、函数调用、语义判分、修复和异常处理。 |
 | [首轮验收](docs/validation-v0.1.1.md) | 涵盖 Pi、LangChain、TypeScript 订单助手、PydanticAI 等 6 组，17 个完整任务和 3 个独立节点场景全部通过。[逐项证据](docs/verification-v0.1.1.json) |
 | [扩展实测](docs/expanded-validation.md) | 8 组场景首轮业务断言通过 **59/68**。6 个中文航空客服问题和 3 个审批流程失败。在隔离目录调整后重跑这两组，业务断言通过 **19/19**。其余 49 题保留首轮结果。 |
 | [追加核验](docs/expanded-evidence.json) | 每组选 1 个代表场景，各跑 3 次，共 24/24 通过。12 条生成的 SQL 分别在 10 组数据上执行，120/120 与独立计算结果一致。 |

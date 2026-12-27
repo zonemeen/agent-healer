@@ -330,7 +330,8 @@ export async function judge(
     ]),
   ];
   const verifiable = (quote: string) => corpus.some((s) => s.includes(quote));
-  const key = "rubric-v3:" + digest([store.config.model, store.config.effort, questions, evidence]);
+  const key =
+    "rubric-v3:" + digest([model.identity ?? store.config.model, store.config.effort, questions, evidence]);
   const cached = fresh ? undefined : store.get<z.infer<typeof rubric>>(key);
   const answer =
     cached ??

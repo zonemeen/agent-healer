@@ -1,3 +1,4 @@
+import { checkReplay } from "./backend.js";
 import { chatInput, requireCalls, textInput } from "./model.js";
 import { randomUUID } from "node:crypto";
 import { createTwoFilesPatch } from "diff";
@@ -58,7 +59,7 @@ export interface Report {
   diff?: string;
 }
 // Bump when verification rules change. Old approvals must be rechecked, not migrated.
-const verificationVersion = 2;
+const verificationVersion = 3;
 interface Pending {
   version: number;
   run: string;
@@ -99,6 +100,7 @@ export async function heal(
   if (!cases.length || holdout.some((c) => c.id === targetId))
     throw new Error("Holdout cases can only verify a candidate. Choose a development case.");
   if (targetId && !cases.some((c) => c.id === targetId)) throw new Error("Unknown case: " + targetId);
+  checkReplay(model, all);
   // Resolve once for all verification stages. Use saved cases for history keys.
   const inputs = new Map(all.map((c) => [c, replayRequest(store, c)]));
   const live = (c: Case, patch?: Change, fresh = true) =>
@@ -123,7 +125,7 @@ export async function heal(
   const minimum = controls + retry_minimum;
   const budget = { minimum, controls, rubric_cases, retry_minimum };
   requireCalls(model, minimum, "One repair attempt");
-  const hash = stateHash(store, all);
+  const hash = stateHash(store, all, model.identity);
   const baseline = await batch(cases, (c) =>
     recorded ? runCase(store, model, c, { recorded }) : live(c, undefined, false),
   );
@@ -237,7 +239,7 @@ export async function heal(
       report.holdout = await batch(holdout, (c) => live(c, patch));
       if (report.holdout.some((result) => !result.pass)) return report;
     }
-    if (hash !== stateHash(store, store.cases()) || run !== store.get("active"))
+    if (hash !== stateHash(store, store.cases(), model.identity) || run !== store.get("active"))
       throw new Error("Inputs changed during validation. Run heal again.");
     report.status = "verified";
     report.after = [...attempt.trials.filter((_, i) => i % 3 === 0), ...checks];
@@ -258,7 +260,7 @@ export async function heal(
   }
   return report;
 }
-export function apply(store: Store) {
+export function apply(store: Store, model?: Inference) {
   const verified = store.get<Pending>("pending");
   if (
     !verified ||
@@ -271,7 +273,7 @@ export function apply(store: Store) {
     throw new Error("No verified patch. Run healer heal first.");
   const cases = store.cases();
   const target = cases.find((c) => c.id === verified.target);
-  if (!target || verified.hash !== stateHash(store, cases))
+  if (!target || verified.hash !== stateHash(store, cases, model?.identity))
     throw new Error("Inputs changed after verification. Run healer heal again.");
   checkProtection(store, cases, verified.report.remaining);
   const expected = propose(store, target, verified.doctor);

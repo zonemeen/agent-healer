@@ -35,11 +35,14 @@ function respond(res: ServerResponse, d: Decision, stream: boolean, model: strin
     ...(calls.length ? { tool_calls: calls } : {}),
   };
   const finish_reason = calls.length ? "tool_calls" : "stop";
-  const usage = {
-    prompt_tokens: (d.tokens ?? 0) - (d.output_tokens ?? 0),
-    completion_tokens: d.output_tokens ?? 0,
-    total_tokens: d.tokens ?? 0,
-  };
+  const usage =
+    d.tokens == null || d.output_tokens == null
+      ? undefined
+      : {
+          prompt_tokens: d.tokens - d.output_tokens,
+          completion_tokens: d.output_tokens,
+          total_tokens: d.tokens,
+        };
   if (!stream)
     return send(res, 200, {
       ...meta,
@@ -57,7 +60,7 @@ function respond(res: ServerResponse, d: Decision, stream: boolean, model: strin
   for (const [index, call] of calls.entries())
     chunk([{ index: 0, delta: { tool_calls: [{ index, ...call }] }, finish_reason: null }]);
   chunk([{ index: 0, delta: {}, finish_reason }]);
-  chunk([], { usage });
+  if (usage) chunk([], { usage });
   res.end("data: [DONE]\n\n");
 }
 export async function listen(
@@ -76,7 +79,9 @@ export async function listen(
     if (url === "/v1/models")
       return send(res, 200, {
         object: "list",
-        data: [{ id: store.config.model, object: "model", owned_by: "codex" }],
+        data: [
+          { id: model.modelName ?? store.config.model, object: "model", owned_by: model.backend ?? "codex" },
+        ],
       });
     if (req.method !== "POST" || url !== "/v1/chat/completions")
       return send(res, 404, { error: { message: "Use /v1/chat/completions" } });
@@ -96,6 +101,7 @@ export async function listen(
       if (parent !== undefined && store.span(previous!)?.trace_id !== current)
         throw new Error("Parent span belongs to a different task or is unknown");
       const body = slice(options.record ? prepare(store, agent_id, input) : input, store.root, true);
+      if (model.backend === "openai") body.model = model.modelName;
       const started = Date.now();
       let result: Decision | undefined;
       try {
@@ -120,7 +126,7 @@ export async function listen(
           if (!explicit && options.singleTask) parent_span_id = span_id;
         }
       }
-      respond(res, result, input.stream === true, store.config.model);
+      respond(res, result, input.stream === true, model.modelName ?? store.config.model);
     } catch (e) {
       send(res, 400, { error: { message: clean((e as Error).message, store.root), type: "healer_error" } });
     }
@@ -147,16 +153,17 @@ export async function proxy(
     singleTask: command.length > 0,
     key: process.env.HEALER_PROXY_KEY,
   });
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     OPENAI_BASE_URL: local.url,
     OPENAI_API_KEY: local.key,
-    HEALER_MODEL: store.config.model,
+    HEALER_MODEL: model.modelName ?? store.config.model,
     HEALER_TRACE_ID: local.trace_id,
     HEALER_ROOT: store.root,
     HEALER_AGENT_ID: agent,
     HEALER_PROXY_RECORD: record ? "1" : "0",
   };
+  delete env.HEALER_OPENAI_API_KEY;
   try {
     if (!command.length) {
       console.error(

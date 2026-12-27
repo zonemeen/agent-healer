@@ -10,7 +10,7 @@ A customer asks when an order will ship. The support agent calls the right tool,
 
 An agent packs three boxes of nine units and reports 27. Your test passes. Would it catch 28?
 
-Use Node.js 22.19+ and pnpm. These commands install the prebuilt [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0). The first install needs a network connection. The example runs offline without a model account, API key or source checkout.
+Use Node.js 22.19+ and pnpm. These commands install the prebuilt [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0). The first install needs a network connection. The example runs offline without Codex, a model account, an API key or a source checkout.
 
 ```sh
 pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent-healer-0.2.0.tgz
@@ -21,11 +21,40 @@ pnpm exec healer probe .eval/example.json
 
 `audit` reports `1/1` passed. `probe` prints `quantity · output-number · accepted` because the check only requires an integer. In `.eval/example.json`, change `"units": { "type": "integer" }` to `"units": { "type": "integer", "const": 27 }`. Repeat the last two commands. The original answer still passes and the wrong quantity is rejected. In a real project, get the expected value from an independent source.
 
+`init --example` keeps existing files and leaves your regression suite alone. Run `HEALER_BACKEND=offline pnpm exec healer doctor` to check Node, SQLite, the config and the workspace without creating files.
+
 | Goal | Next step |
 | --- | --- |
 | Use an existing grader | Export [JSON checkpoints](#audit-an-existing-runner) and compare two runs with `audit`. |
 | Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
-| Run with Codex | [Launch the local proxy](#connect-your-own-agent) with a signed-in Codex CLI. |
+| Replay or repair a decision | [Choose a backend](#choose-a-backend) and run `test` or `heal` on a saved case. |
+
+## Choose a backend
+
+Installing, initializing, recording with an SDK, running `audit` or `probe` and replaying deterministic checks with `test --recorded` all work without Codex. The SDK leaves your application's model connection intact. Your application can still make its own calls.
+
+| `HEALER_BACKEND` | Healer behavior | `doctor --live` |
+| --- | --- | --- |
+| `offline` | Blocks Healer model calls. Use explicit checks such as `flag last --contains READY -m "Check status"`. | Exits with `2` because live calls are disabled. |
+| `codex` (default) | Uses the Codex CLI with ChatGPT, `gpt-6.2-sol` and `high` reasoning effort. Live calls use your plan. | Checks local ChatGPT login. With plain `doctor`, missing login or CLI is a warning. |
+| `openai` | Sends Chat Completions to the endpoint you select. No Codex installation or login needed. The service may bill you. | Validates the three settings below locally. |
+
+Neither form of `doctor` sends a model request or checks remote access. To use a compatible endpoint, inject `HEALER_OPENAI_API_KEY` from your secret manager. Set the API base including its version path and choose a model served there. Here is an example for a local server.
+
+```sh
+export HEALER_BACKEND=openai
+export HEALER_OPENAI_BASE_URL=http://127.0.0.1:8000/v1
+export HEALER_OPENAI_MODEL=your-model
+# Supply HEALER_OPENAI_API_KEY in this process's environment.
+pnpm exec healer doctor --live
+```
+
+Healer appends `/chat/completions`, uses bearer authentication and overrides the recorded model name. Use HTTPS for remote hosts. HTTP is limited to loopback. No redirects, provider fallback or automatic use of your application's `OPENAI_*` variables. Keep credentials out of YAML, prompts and source control. The `model` and `effort` fields of `.eval/config.yaml` are Codex settings.
+
+For one live request, save the quick-start decision with `pnpm exec healer audit .eval/example.json --save quantity -m "Check units"`, then run `pnpm exec healer test quantity --max-calls 1`. Use a fresh workspace or a unique case ID. For recorded replay, keep the original local database and add `--recorded` to `test`.
+
+- Replay supports one non-streaming text or function completion. Feedback inference, semantic grading, diagnosis and `heal` also need `response_format: {"type":"json_object"}` and schema-conforming JSON. The [backend tests](test/backend.test.mjs) use a local HTTP fixture. Check your service's capabilities before using real data.
+- `test --recorded` can still call a semantic judge. `heal --recorded` still needs live trials. Changing the backend, endpoint or model separates judge caches and invalidates pending repairs. Native `codex-text` replay requires the Codex backend.
 
 ## Replay the full demo from source
 
@@ -40,16 +69,16 @@ pnpm demo
 
 The demo rechecks four archived repairs and a combined suite of nine cases. The original examples and console output are in Chinese. Look for **3/3** on each repair and **9/9** on the final line. The initial combined run passed 8/9. A manual clarification to the Pi tool description resolved the last failure.
 
-To request fresh decisions, sign in to the Codex CLI with a ChatGPT account that can use **`gpt-6.2-sol` at `high` reasoning effort**. The following replay uses your plan allowance and caps the run at ten model calls.
+To repeat the original Codex run, sign in to the Codex CLI with a ChatGPT account that can use **`gpt-6.2-sol` at `high` reasoning effort**. The following replay uses your plan allowance and caps the run at ten model calls.
 
 ```sh
 codex login status
-pnpm run replay:live
+HEALER_BACKEND=codex pnpm run replay:live
 ```
 
 ## From a trace to a fix
 
-This optional walkthrough uses the [LangChain support agent](examples/support.py), Python 3.12 and [uv](https://docs.astral.sh/uv/). Start in the repository root. The commands create a temporary workspace. The agent reads a local policy table and may reply in Chinese.
+Choose a live backend first. This optional walkthrough uses the [LangChain support agent](examples/support.py), Python 3.12 and [uv](https://docs.astral.sh/uv/). Start in the repository root. The commands create a temporary workspace. The agent reads a local policy table and may reply in Chinese.
 
 ```sh
 pnpm build
@@ -101,7 +130,7 @@ Rerun the same `healer proxy` command to check the entire task. In this example 
 
 ## Connect your own agent
 
-Run these commands in the project where you installed the CLI. Replace `python3 my_agent.py` with its launch command. The proxy sends requests through your local Codex CLI and uses plan allowance. Use a test environment because the agent can still run real tools.
+Run these commands in the project where you installed the CLI. Replace `python3 my_agent.py` with its launch command. The proxy sends requests to the selected live backend and can incur charges. Use a test environment because the agent can still run real tools.
 
 ```sh
 pnpm exec healer proxy -- python3 my_agent.py
@@ -117,7 +146,7 @@ The rest of this guide uses `healer` for brevity. Run `pnpm exec healer` with a 
 | [LangChain / LangGraph](examples/support.py) | Use `callback.instrument(model)` and pass `config={"callbacks": [callback]}` to record nodes, tools and model turns. |
 | [Pi](examples/pi.mjs) | Load `dist/pi.js`. The read-only example uses a temporary configuration and enables only the `read` tool. |
 
-To route an instrumented agent through Codex while its SDK or extension handles recording and rules, use `healer proxy --no-record -- <command>`. The live proxy supports Chat Completions text and function tools. It emits SSE chunks after the turn completes.
+To use the selected live backend while the SDK or extension handles recording and rules, use `healer proxy --no-record -- <command>`. The live proxy supports Chat Completions text and function tools. It emits SSE chunks after the turn completes.
 
 For a function with a fixed set of required string fields, the Codex adapter accepts an argument object and serializes it once. This preserves nested quotes and newlines in generated files. Optional, dynamic or mixed fields keep the JSON string format. Recorded calls still use the Chat Completions format.
 
@@ -140,7 +169,7 @@ const { data, request_id } = await client.chat.completions.create({
 }).withResponse();
 ```
 
-Direct runs use the configured provider. Set your own model and credentials. To use your Codex plan, launch this wrapped program with `healer proxy --no-record -- <command>`. The proxy supplies the model name and local connection settings.
+Direct runs use the configured provider. Set your own model and credentials. To use the selected Healer backend, launch this wrapped program with `healer proxy --no-record -- <command>`. The proxy supplies the model name and local connection settings.
 
 The wrapper records non-streaming Chat Completions through `await`, `.withResponse()`, `.asResponse()` and `.parse()`. HTTP retries of one SDK request count as one step. With `.asResponse()` the caller gets the original response immediately and recording finishes when the copy has been read. Responses calls pass through without recording. For streaming Chat, let `healer proxy -- <command>` handle recording.
 
@@ -227,10 +256,18 @@ pnpm --silent exec node examples/submission.mjs duplicate > "$tmp/after.json"
 HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.json"
 ```
 
+### Catch regressions in GitHub Actions
+
+Copy the [example workflow](examples/agent-checks.yml) to `.github/workflows/agent-checks.yml` in your project. Commit the updated `package.json` and `pnpm-lock.yaml`. Export a sanitized `checkpoints.json` from your test runner or copy the [small example](examples/quickstart.json) for a first run. No model credentials are needed.
+
+`audit` fails the check on any failing assertion. To fail only on new regressions, use `pnpm exec healer audit checkpoints.json --against baseline.json` as the last step. Keep the same inputs, identifiers and expectations across runs. Keep raw databases local.
+
 ## Command reference
 
 | Command | Behavior |
 | --- | --- |
+| `healer doctor [--live]` | Check local prerequisites for the selected backend. `--live` requires a configured live backend. |
+| `healer init [--example]` | Set up the workspace. Optionally create `.eval/example.json` without overwriting it. |
 | `healer probe checkpoints.json` | Challenge passing decisions offline to identify gaps in your checks. |
 | `healer audit checkpoints.json` | Check existing decisions offline. Add `--save ID -m "reason"` to keep one case. |
 | `healer audit new.json --against old.json` | Compare paired runs offline and fail on any regression. |
@@ -263,7 +300,7 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 
 - **Local files.** `.eval/config.yaml` sets budgets, denied tools and prompt mappings. Review `.eval/cases/`, `.eval/tool-overrides.yaml`, `.eval/rules/` and `.eval/skills/` before sharing them. Keep `.eval/local.db` and its SQLite sidecar files private. They can contain original requests, responses and patch evidence.
 - **Prompt changes.** Use `bindPrompt("orders", "system.md")` or `bind_prompt("orders", "system.md")` to bind a workspace `.md` or `.txt` file. Symlinks are rejected. Standalone rules, tool descriptions and [skills](examples/skills/pi/rule-a48ba4a30e/SKILL.md) need an active proxy, wrapper or extension to load them. Skill triggers match one to five literal phrases in the latest user message, ignoring case.
-- **Live requests.** Healer uses `codex exec` with your ChatGPT login. Messages, prior tool results, tool definitions and relevant diagnostic evidence can leave the machine. Healer attempts to mask common secrets, personal details and local paths, but redaction can miss values or change behavior. Use test data and limited permissions. A real agent can execute tools and change state.
+- **Live requests.** The selected backend can receive messages, prior tool results, tool definitions and diagnostic evidence. Healer attempts to mask common secrets, personal details and local paths, but redaction can miss values or change behavior. Use test data and limited permissions. A real agent can execute tools and change state.
 - **Replay context.** Restoring earlier messages and tool receipts can increase input tokens without adding a model call. File, image and audio attachments are omitted. To limit replay to the saved conversation, copy the reviewed YAML and required instructions to a clean workspace without the recording database.
 - **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases including `H` holdouts, a successful first repair needs at least `2N − H + 3` live calls or `N + 4` with a recorded baseline. Each additional failing development variation of the target costs two more calls per attempt. Additional controls, semantic grading and retries can cost more.
 
@@ -271,6 +308,7 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 
 | Run | Result |
 | --- | --- |
+| [Backend tests](test/backend.test.mjs) | With an empty executable search path, checked offline recording, a local Chat Completions endpoint, function calls, evidence grading, repair and failure handling. |
 | [Initial evaluation](docs/validation-v0.1.1.md) | 17 complete tasks and 3 isolated node scenarios passed across six groups, including Pi, LangChain, a TypeScript order agent and PydanticAI. [Run evidence](docs/verification-v0.1.1.json) |
 | [Expanded evaluation](docs/expanded-validation.md) | **59/68** business checks passed on the first run across eight groups. Six Chinese airline FAQ cases and three approval flows failed. After isolated changes, all **19/19** checks in those two groups passed. The other 49 retained their original results. |
 | [Additional checks](docs/expanded-evidence.json) | Eight representative scenarios passed three trials each. Twelve generated SQL queries matched independent results on ten datasets each. |

@@ -52,3 +52,44 @@ test("init refuses to write an example through a symlink", (t) => {
   assert.equal(run("init", "--example").status, 2);
   assert.equal(readFileSync(original, "utf8"), "keep");
 });
+
+test("doctor checks the workspace without creating it, and only requires Codex for --live", (t) => {
+  const { cwd, run, json } = setup(t);
+  const report = json("doctor");
+  assert.equal(report.data.find((c) => c.name === "codex").status, "warn");
+  assert.equal(run("doctor", "--live").status, 2);
+  assert.equal(run("doctor", "--example").status, 2);
+  assert.equal(run("init", "--live").status, 2);
+  assert.equal(existsSync(join(cwd, ".eval")), false);
+  json("init");
+  writeFileSync(join(cwd, ".eval/config.yaml"), "max_calls: secret-config-data\n");
+  const invalid = run("doctor", "--json");
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stdout, /config.yaml/);
+  assert.doesNotMatch(invalid.stdout + invalid.stderr, /secret-config-data/);
+});
+
+test("doctor checks ChatGPT login without leaking CLI output or attempting inference", (t) => {
+  const { cwd } = setup(t);
+  const fake = join(cwd, "codex");
+  const run = () =>
+    spawnSync(process.execPath, [cli, "doctor", "--json", "--live"], {
+      cwd,
+      encoding: "utf8",
+      env: { PATH: cwd, HEALER_OPENAI_API_KEY: "private-key-data", OPENAI_API_KEY: "ambient" },
+    });
+  writeFileSync(
+    fake,
+    '#!/bin/sh\n[ -z "$HEALER_OPENAI_API_KEY$OPENAI_API_KEY" ] || exit 1\n[ "$*" = "login status" ] || exit 1\necho "Logged in using ChatGPT" >&2\necho "private-login-detail" >&2\n',
+    { mode: 0o700 },
+  );
+  const valid = run();
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.equal(JSON.parse(valid.stdout).stats.calls, 0);
+  assert.doesNotMatch(valid.stdout + valid.stderr, /private-login-detail/);
+  writeFileSync(fake, '#!/bin/sh\necho "Logged in using an API key private-key-data"\n');
+  const wrong = run();
+  assert.equal(wrong.status, 2);
+  assert.doesNotMatch(wrong.stdout + wrong.stderr, /private-key-data/);
+  assert.equal(existsSync(join(cwd, ".eval")), false);
+});

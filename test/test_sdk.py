@@ -51,6 +51,17 @@ class AdapterTest(unittest.TestCase):
             check=True,
         )
 
+    def test_offline_recording_omits_evaluation_key_without_changing_agent_data(self):
+        key = "evaluation-credential-for-testing"
+        with patch.dict(os.environ, {"PATH": "", "HEALER_BACKEND": "offline", "HEALER_OPENAI_API_KEY": key}):
+            @eval_tool
+            def echo(text):
+                return "received " + text
+
+            self.assertEqual(echo(key), "received " + key)
+            self.assertNotIn(key, json.dumps(self.spans()))
+            self.assertEqual(self.spans()[0]["output"], "received <SECRET>")
+
     def test_python_trace_to_ts_cli_and_binding(self):
         (self.root / "prompt.md").write_text("Use repository files.")
         prompt = bind_prompt("docs", "prompt.md")

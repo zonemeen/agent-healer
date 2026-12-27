@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-import { main } from "../dist/cli.js";
 import { clean } from "../dist/privacy.js";
 
+const [major, minor] = process.versions.node.split(".").map(Number);
 try {
+  if (major < 22 || (major === 22 && minor < 19))
+    throw new Error("Agent Healer requires Node.js 22.19 or newer. Found " + process.version);
+  const { main } = await import("../dist/cli.js");
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   console.error("healer:", clean(String(error.message), process.env.HEALER_ROOT || process.cwd()));

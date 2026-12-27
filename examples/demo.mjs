@@ -79,7 +79,11 @@ try {
   assert.deepEqual(suite.map((r) => r.id).sort(), cases.map((c) => c.id).sort());
   for (const record of suite) assert.ok(await review(record));
   console.log(
-    "合并用例 " + suite.length + "/" + cases.length + " 通过。使用 pnpm run replay:live 可重新调用 Codex。",
+    "合并用例 " +
+      suite.length +
+      "/" +
+      cases.length +
+      " 通过。使用 HEALER_BACKEND=codex pnpm run replay:live 可重新调用 Codex。",
   );
 } finally {
   store.close();

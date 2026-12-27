@@ -11,8 +11,16 @@ export const transport = new Set([
   "prompt_cache_key",
 ]);
 
+// Keep evaluation credentials out of local recordings, including arbitrary tool
+// output. Short placeholders for local servers can also be ordinary words.
+export function maskKey(text: string, key = process.env.HEALER_OPENAI_API_KEY) {
+  if (!key) return text;
+  if (text === key) return "<SECRET>";
+  return key.length >= 8 ? text.replaceAll(key, "<SECRET>") : text;
+}
+
 export function clean(text: string, root: string): string {
-  return text
+  return maskKey(text)
     .replaceAll(root, "<WORKSPACE>")
     .replaceAll(homedir() + "/", "<HOME>/")
     .replace(/(?:\/Users\/|\/home\/)[^\s/"'\\]+\/[^\s/"'\\]+/g, "<WORKSPACE>")

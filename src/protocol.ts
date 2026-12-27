@@ -121,6 +121,10 @@ export interface Result {
   cached?: boolean;
 }
 export interface Inference {
+  readonly backend?: "offline" | "codex" | "openai";
+  readonly modelName?: string;
+  readonly identity?: string;
+  chat?(body: Request): Promise<Decision>;
   readonly limit?: number;
   readonly calls?: number;
   text?(system: string, prompt: string): Promise<Decision>;

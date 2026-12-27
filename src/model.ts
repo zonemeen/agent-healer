@@ -19,8 +19,25 @@ export function requireCalls(model: Inference, needed: number, purpose: string) 
     );
 }
 
+export function codexEnv() {
+  const env = { ...process.env };
+  for (const k of [
+    "OPENAI_API_KEY",
+    "CODEX_API_KEY",
+    "OPENAI_BASE_URL",
+    "OPENAI_ORG_ID",
+    "HEALER_OPENAI_API_KEY",
+  ])
+    delete env[k];
+  return env;
+}
+
 // One fresh, read-only inference per sample. Do not reuse an interactive session or its instructions.
 export class Codex implements Inference {
+  readonly backend = "codex";
+  get modelName() {
+    return this.config.model;
+  }
   calls = 0;
   tokens = 0;
   constructor(
@@ -87,17 +104,18 @@ export class Codex implements Inference {
         "--json",
         "-",
       ];
-      const env = { ...process.env };
-      for (const k of ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "OPENAI_ORG_ID"]) delete env[k];
       const start = Date.now();
       const result = await new Promise<{ text: string; tokens: number; output_tokens: number }>(
         (resolve, reject) => {
           const proc = spawn("codex", args, {
             cwd: work,
-            env,
+            env: codexEnv(),
             stdio: ["pipe", "pipe", "pipe"],
-            timeout: this.config.timeout_ms,
           });
+          // Failed spawns emit close without exit. A referenced spawn timeout
+          // would otherwise keep the CLI alive after "codex" was not found.
+          const deadline = setTimeout(() => proc.kill(), this.config.timeout_ms).unref();
+          proc.once("close", () => clearTimeout(deadline));
           let message = "",
             error = "",
             stderr = "";
@@ -105,7 +123,13 @@ export class Codex implements Inference {
           proc.stderr.setEncoding("utf8").on("data", (chunk) => {
             stderr = (stderr + chunk).slice(-1200);
           });
-          proc.once("error", reject);
+          proc.once("error", (error: NodeJS.ErrnoException) =>
+            reject(
+              error.code === "ENOENT"
+                ? new Error("Codex CLI not found. Run healer doctor or set HEALER_BACKEND=offline or openai.")
+                : error,
+            ),
+          );
           proc.stdin.on("error", () => {});
           createInterface({ input: proc.stdout }).on("line", (line) => {
             let event;
@@ -226,10 +250,12 @@ export function chatInput(req: Request) {
 }
 export async function decide(model: Inference, req: Request, replay?: "codex-text"): Promise<Decision> {
   if (replay === "codex-text") {
-    if (!model.text) throw new Error("Native text replay unavailable");
+    if (!model.text)
+      throw new Error("Native text replay unavailable. Select the Codex backend for codex-text.");
     return model.text(...textInput(req));
   }
   const body = chatInput(req);
+  if (model.chat) return model.chat(body);
   const format = model instanceof Codex && body.tools?.length ? toolFormat(body.tools) : decisionSchema;
   const argumentFormat =
     format === decisionSchema

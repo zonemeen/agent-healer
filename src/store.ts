@@ -1,3 +1,4 @@
+import { maskKey } from "./privacy.js";
 import { DatabaseSync } from "node:sqlite";
 import {
   existsSync,
@@ -101,9 +102,13 @@ export class Store {
   }
   saveSpan(span: Span) {
     id.parse(span.agent_id);
+    const key = process.env.HEALER_OPENAI_API_KEY;
+    const data = key
+      ? JSON.stringify(span, (_, v) => (typeof v === "string" ? maskKey(v, key) : v))
+      : JSON.stringify(span);
     this.db
       .prepare("INSERT INTO spans(span_id,trace_id,data) VALUES(?,?,?)")
-      .run(span.span_id, span.trace_id, JSON.stringify(span));
+      .run(maskKey(span.span_id, key), maskKey(span.trace_id, key), data);
   }
   span(spanId: string): Span | undefined {
     const row = this.db.prepare("SELECT data FROM spans WHERE span_id=?").get(spanId);
