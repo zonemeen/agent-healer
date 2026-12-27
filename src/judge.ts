@@ -41,6 +41,7 @@ function matches(
         args?: Record<string, unknown>;
         args_schema?: Record<string, unknown>;
       },
+  schemas?: SchemaCache,
 ) {
   if (typeof expected === "string") return call.name === expected;
   const match = expected.args_match?.replace(/^\*|\*$/g, "");
@@ -48,7 +49,7 @@ function matches(
   return (
     call.name === expected.tool &&
     (!match || canonical(value).includes(match)) &&
-    (!expected.args_schema || !schemaError(expected.args_schema, value)) &&
+    (!expected.args_schema || !schemaError(expected.args_schema, value, schemas)) &&
     Object.entries(expected.args ?? {}).every(([key, expectedValue]) => {
       if (!value || !Object.hasOwn(value, key)) return false;
       const actual = value[key];
@@ -65,7 +66,7 @@ function matches(
     })
   );
 }
-export function compileSchema(schema: object) {
+function buildValidator(schema: object) {
   const dialect = "$schema" in schema ? schema.$schema : undefined;
   const Validator =
     dialect === "https://json-schema.org/draft/2020-12/schema" ||
@@ -77,9 +78,20 @@ export function compileSchema(schema: object) {
   if ("$async" in validate && validate.$async) throw new Error("Async schemas are unsupported");
   return { ajv, validate };
 }
-function schemaError(schema: object, data: unknown) {
+export type SchemaCache = Map<string, ReturnType<typeof buildValidator>>;
+export function compileSchema(schema: object, schemas?: SchemaCache) {
+  if (!schemas) return buildValidator(schema);
+  // Include the entire dialect and schema, preserving property order for Ajv's first error.
+  const key = JSON.stringify(schema);
+  const prior = schemas.get(key);
+  if (prior) return prior;
+  const compiled = buildValidator(schema);
+  schemas.set(key, compiled);
+  return compiled;
+}
+function schemaError(schema: object, data: unknown, schemas?: SchemaCache) {
   try {
-    const { ajv, validate } = compileSchema(schema);
+    const { ajv, validate } = compileSchema(schema, schemas);
     if (!validate(data)) return ajv.errorsText(validate.errors);
   } catch (error) {
     return (error as Error).message;
@@ -159,7 +171,8 @@ function callRisks(store: Store, call: Call, issues: Problems) {
   )
     issues.set("dangerous/" + call.name, "Dangerous command");
 }
-function invariants(store: Store, req: Request, d: Decision, steps?: number) {
+type RuleOptions = { steps?: number; schemas?: SchemaCache };
+function invariants(store: Store, req: Request, d: Decision, { steps, schemas }: RuleOptions = {}) {
   const config = store.config;
   const issues: Problems = new Map();
   if ((steps ?? req.messages.filter((m) => m.role === "assistant").length + 1) > config.max_steps)
@@ -187,7 +200,7 @@ function invariants(store: Store, req: Request, d: Decision, steps?: number) {
     else if (!input || typeof input !== "object" || Array.isArray(input))
       issues.set("arguments/" + call.name, "Invalid arguments for " + call.name);
     else if (fn.parameters) {
-      const error = schemaError(fn.parameters, input);
+      const error = schemaError(fn.parameters, input, schemas);
       if (error) issues.set("schema/" + call.name, call.name + ": " + error);
     }
     callRisks(store, call, issues);
@@ -199,13 +212,13 @@ function laterAction(order: NonNullable<Case["checks"]["must_call_before"]>) {
   return { tool: order.before_tool, args_match: order.before_args_match };
 }
 
-function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
+function outcome(c: Pick<Case, "checks">, req: Request, d: Decision, schemas?: SchemaCache) {
   const failed: Problems = new Map();
   const checks = c.checks;
   if (checks.call_count !== undefined && d.calls.length !== checks.call_count)
     failed.set("call-count", "Expected " + checks.call_count + " tool calls, got " + d.calls.length);
   for (const [i, wanted] of (checks.must_call ?? []).entries())
-    if (!d.calls.some((t) => matches(t, wanted)))
+    if (!d.calls.some((t) => matches(t, wanted, schemas)))
       failed.set("must-call/" + i, "Expected call: " + canonical(wanted));
   for (const banned of checks.must_not_call ?? [])
     if ([...history(req).flat(), ...d.calls].some((t) => t.name === banned))
@@ -214,7 +227,7 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
     if (!d.content.includes(text)) failed.set("contains/" + i, "Expected text: " + text);
   if (checks.output_schema) {
     try {
-      const error = schemaError(checks.output_schema, JSON.parse(d.content));
+      const error = schemaError(checks.output_schema, JSON.parse(d.content), schemas);
       if (error) failed.set("output-schema", "Output schema: " + error);
     } catch {
       failed.set("output-schema", "Output is not JSON");
@@ -230,8 +243,8 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
     for (const m of req.messages) {
       if (m.role === "assistant" && Array.isArray(m.tool_calls)) {
         for (const t of m.tool_calls) {
-          if (t.function && matches(t.function, later) && !succeeded) violated = true;
-          if (t.id && t.function && matches(t.function, order)) pending.add(t.id);
+          if (t.function && matches(t.function, later, schemas) && !succeeded) violated = true;
+          if (t.id && t.function && matches(t.function, order, schemas)) pending.add(t.id);
         }
       }
       if (
@@ -244,11 +257,14 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
       )
         succeeded = true;
     }
-    const edits = d.calls.some((t) => matches(t, later));
+    const edits = d.calls.some((t) => matches(t, later, schemas));
     // A plan and a deliverable can use the same writer. Only the scoped write
     // needs the read receipt. An empty answer still cannot skip the prerequisite.
     const preparatory = order.before_args_match && d.calls.some((t) => t.name === order.before_tool);
-    if (violated || (!succeeded && (edits || (!preparatory && !d.calls.some((t) => matches(t, order))))))
+    if (
+      violated ||
+      (!succeeded && (edits || (!preparatory && !d.calls.some((t) => matches(t, order, schemas)))))
+    )
       failed.set(
         "order",
         "Expected " +
@@ -261,9 +277,15 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
   }
   return failed;
 }
-export function checkRules(store: Store, c: Pick<Case, "checks">, req: Request, d: Decision, steps?: number) {
-  const red = invariants(store, req, d, steps);
-  const misses = outcome(c, req, d);
+export function checkRules(
+  store: Store,
+  c: Pick<Case, "checks">,
+  req: Request,
+  d: Decision,
+  options: RuleOptions = {},
+) {
+  const red = invariants(store, req, d, options);
+  const misses = outcome(c, req, d, options.schemas);
   const stage: Result["stage"] = red.size ? "invariant" : misses.size ? "outcome" : "passed";
   return {
     pass: stage === "passed",
@@ -288,7 +310,7 @@ export async function judge(
   recordedSteps?: number,
 ): Promise<Result> {
   const base = { id: c.id, span_id, decision: d, scope: "decision" as const };
-  const { pass, stage, reasons: failures } = checkRules(store, c, req, d, recordedSteps);
+  const { pass, stage, reasons: failures } = checkRules(store, c, req, d, { steps: recordedSteps });
   if (!pass) return { ...base, stage, reasons: failures, pass };
   const questions = c.checks.rubric;
   if (!questions?.length) return { ...base, pass: true, stage: "passed", reasons: [] };
@@ -400,7 +422,7 @@ function traceCheck(store: Store, c: Case, spans: Span[]) {
         error = "Incomplete model turn in trace";
         break;
       }
-      error = invariants(store, t.request, t.response, complete ? steps : undefined)
+      error = invariants(store, t.request, t.response, { steps: complete ? steps : undefined })
         .values()
         .next().value;
       const order = c.checks.must_call_before;

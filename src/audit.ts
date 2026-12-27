@@ -4,7 +4,7 @@ import { z } from "zod";
 import { checksSchema, decisionSchema, id, request, toolsOf, type Inference } from "./protocol.js";
 import { normalizeRecording } from "./recordings.js";
 import { textInput } from "./model.js";
-import { checkRules, compileSchema, judge } from "./judge.js";
+import { checkRules, compileSchema, type SchemaCache } from "./judge.js";
 import { buildCase, validateChecks } from "./cases.js";
 import { clean, scrub, transport } from "./privacy.js";
 import { digest, type Store } from "./store.js";
@@ -53,7 +53,7 @@ function totals(items: Verdicts) {
   return { passed: [...items.values()].filter(Boolean).length, total: items.size };
 }
 
-function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Issues) {
+function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Issues, schemas: SchemaCache) {
   const { tokens, output_tokens } = row.response;
   if (tokens !== undefined && output_tokens !== undefined && output_tokens > tokens)
     throw new Error("Output tokens exceed total tokens at " + row.id);
@@ -68,11 +68,11 @@ function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Is
   if (new Set(actual).size !== actual.length || (expected && new Set(expected).size !== expected.length))
     throw new Error("Duplicate tool name at " + row.id);
   validateChecks(checks, expected ?? actual, 1);
-  if (checks.output_schema) compileSchema(checks.output_schema);
+  if (checks.output_schema) compileSchema(checks.output_schema, schemas);
   for (const rule of [...(checks.must_call ?? []), checks.must_call_before])
-    if (typeof rule === "object" && rule.args_schema) compileSchema(rule.args_schema);
+    if (typeof rule === "object" && rule.args_schema) compileSchema(rule.args_schema, schemas);
   for (const tool of request.tools ?? [])
-    if (tool.function.parameters) compileSchema(tool.function.parameters);
+    if (tool.function.parameters) compileSchema(tool.function.parameters, schemas);
   // A missing or unexpected tool must be fixed by the host before grading the model.
   const setup = new Map<string, string>();
   if (expected) {
@@ -87,6 +87,7 @@ function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Is
     setup.size ? { checks: { must_not_call: checks.must_not_call } } : row,
     request,
     row.response,
+    { schemas },
   );
   for (const issue of [...setup.keys(), ...rules.invariants]) issues.set(row.id + "/" + issue, "independent");
   for (const issue of rules.misses)
@@ -130,7 +131,7 @@ function decisionContract(row: z.infer<typeof checkpoint>): Contract {
   };
 }
 
-function grade(store: Store, input: unknown) {
+function grade(store: Store, input: unknown, schemas: SchemaCache) {
   const rows = records.parse(input);
   const results = [];
   const contracts = new Map<string, Contract>();
@@ -166,7 +167,7 @@ function grade(store: Store, input: unknown) {
         throw new Error("Conflicting task results for " + task);
       reported.set(task, row.task_passed);
     }
-    const result = checkDecision(store, row, issues);
+    const result = checkDecision(store, row, issues, schemas);
     for (const metric of ["tokens", "output_tokens", "latency_ms"] as const)
       usage.set(row.id + "/" + metric, row.response[metric] !== undefined);
     results.push(result);
@@ -265,7 +266,7 @@ function compare(before: Run, after: Run) {
 
 export async function audit(
   store: Store,
-  model: Inference,
+  _model: Inference,
   input: unknown,
   {
     save,
@@ -276,8 +277,9 @@ export async function audit(
 ) {
   if (against !== undefined && save !== undefined) throw new Error("Cannot save during comparison");
   if (holdout && !save) throw new Error("A holdout requires a checkpoint to save");
-  const current = grade(store, input);
-  const comparison = against === undefined ? undefined : compare(grade(store, against), current);
+  const schemas: SchemaCache = new Map();
+  const current = grade(store, input, schemas);
+  const comparison = against === undefined ? undefined : compare(grade(store, against, schemas), current);
   const selected = current.rows.find((r) => "id" in r && r.id === save);
   if (save !== undefined && (!selected || !message?.trim()))
     throw new Error('Use --save CHECKPOINT_ID -m "reason" with an existing checkpoint');
@@ -293,7 +295,7 @@ export async function audit(
     if (request.messages.some((m) => m.content != null && typeof m.content !== "string"))
       throw new Error("Saving an audit checkpoint requires text messages");
     // Distinct sensitive values can collapse to the same placeholder.
-    const recorded = await judge(store, model, safe, request, response);
+    const recorded = checkRules(store, safe, request, response, { schemas });
     if (
       recorded.stage !== verdict.stage ||
       !isDeepStrictEqual(recorded.reasons, scrub(verdict.reasons, store.root))

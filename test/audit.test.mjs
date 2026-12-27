@@ -818,3 +818,46 @@ test("pairing checks generation settings but ignores transport metadata", async 
     false,
   );
 });
+
+test("a comparison compiles identical schemas once and does not share validators across audits", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const { Ajv } = await import("ajv");
+  const original = Ajv.prototype.compile;
+  let count = 0;
+  t.mock.method(Ajv.prototype, "compile", function (schema) {
+    if (schema.$id === "urn:test:input") count++;
+    return original.call(this, schema);
+  });
+  const schema = {
+    $id: "urn:test:input",
+    type: "object",
+    required: ["path"],
+    properties: { path: { type: "string" } },
+  };
+  const req = request();
+  req.tools[0].function.parameters = schema;
+  const row = checkpoint("one", {
+    request: req,
+    checks: { must_call: [{ tool: "read", args_schema: schema }], output_schema: schema },
+    response: answer('{"path":"VERSION"}', [call()]),
+  });
+  const bad = { ...row, id: "two", response: answer("{}", [call()]) };
+  const rows = [bad, row];
+  const result = await audit(s, fake(), rows, { against: structuredClone(rows) });
+  assert.equal(result.failed, false);
+  assert.deepEqual(
+    result.results.map((r) => r.pass),
+    [false, true],
+  );
+  assert.equal(count, 1);
+  assert.equal((await audit(s, fake(), [row])).failed, false);
+  assert.equal(count, 2);
+  const changed = { ...schema, required: ["other"] };
+  const mixed = await audit(s, fake(), [row, { ...row, id: "other", checks: { output_schema: changed } }]);
+  assert.deepEqual(
+    mixed.results.map((r) => r.pass),
+    [true, false],
+  );
+  assert.equal(count, 4);
+});
