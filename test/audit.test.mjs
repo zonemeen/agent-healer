@@ -367,6 +367,37 @@ if (process.env.FAKE_CODEX_MODE === "exit") process.exitCode = 7;
   assert.match(failedExit.stderr, /codex/i);
 });
 
+test("a structured result needs a clean exit even after turn.completed", (t) => {
+  const store = workspace(t);
+  const file = writeCheckpoints(store, [checkpoint("reply")]);
+  assert.equal(cli(store)("audit", file, "--save", "reply", "-m", "Ready").status, 0);
+  store.write(
+    "fake-bin/codex",
+    `#!${process.execPath}
+const emit = event => console.log(JSON.stringify(event));
+const text = JSON.stringify({content:"ready", calls:[]});
+emit({type:"item.completed", item:{type:"agent_message", text}});
+emit({type:"turn.completed"});
+const mode = process.env.FAKE_CODEX_MODE;
+if (mode === "exit") process.exitCode = 7;
+if (mode === "failed") emit({type:"turn.failed"});
+if (mode === "error") emit({type:"error", message:"interrupted"});
+`,
+  );
+  chmodSync(store.path("fake-bin/codex"), 0o700);
+  const run = (mode) =>
+    cli(store, store.path("fake-bin"), { FAKE_CODEX_MODE: mode })("test", "reply", "--json");
+  const key = passedKey(store.cases()[0]);
+  for (const mode of ["exit", "failed", "error"]) {
+    const result = run(mode);
+    assert.equal(result.status, 2, result.stdout);
+    assert.match(result.stderr, /Codex failed/);
+    assert.equal(store.get(key), undefined);
+  }
+  assert.equal(output(run("success"), 0).data[0].pass, true);
+  assert.equal(store.get(key), true);
+});
+
 test("a repair must cover saved variations of the same task and contract, even when both failed", async (t) => {
   const store = workspace(t);
   const run = cli(store);

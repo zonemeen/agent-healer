@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { yaml } from "../dist/store.js";
+import { passedKey, yaml } from "../dist/store.js";
 import { flag } from "../dist/cases.js";
 import { apply, heal } from "../dist/heal.js";
 import { prepare, propose } from "../dist/assets.js";
@@ -171,6 +171,50 @@ test("pending patch invalidated by a concurrent file, test, or configuration cha
     mutate(store);
     assert.throws(() => apply(store), /changed/);
     assert.notEqual(store.read(".eval/rules/main.md"), plan().rule + "\n");
+  }
+});
+
+test("approval binds the verifier and effective config, independent of YAML formatting", async (t) => {
+  const s = workspace(t);
+  await suite(s);
+  await heal(s, stable(), "version", true);
+  const pending = s.get("pending");
+  for (const version of [undefined, -1]) {
+    s.set("pending", { ...pending, version });
+    assert.throws(() => apply(s), /verified|outdated/);
+  }
+  s.set("pending", pending);
+  s.write(".eval/config.yaml", "# Same defaults\n{}\n");
+  assert.equal(apply(s).target, "version");
+  s.write(".eval/config.yaml", "max_tokens: 1\n");
+  const model = stable();
+  await assert.rejects(heal(s, model, "version", true), /changed/i);
+  assert.equal(model.count, 0);
+  assert.throws(() => apply(s), /No verified/);
+});
+
+test("a later pass protects a failing guard but does not invalidate a safe candidate", async (t) => {
+  for (const fixed of [true, false]) {
+    const s = workspace(t);
+    await suite(s);
+    const span = record(s, request("Other"), answer("wrong"));
+    const guard = await flag(s, fake(), span.trace_id, "OK", { id: "guard", contains: "OK" });
+    const model = fake({
+      doctor: () => plan(),
+      decision: (q) =>
+        q.messages.at(-1).content === "Other"
+          ? answer(fixed ? "OK" : "wrong")
+          : control(q)
+            ? answer("missed")
+            : good(q),
+    });
+    assert.equal((await heal(s, model, "version", true)).status, "verified");
+    s.set(passedKey(guard), true);
+    if (fixed) assert.equal(apply(s).target, "version");
+    else {
+      assert.throws(() => apply(s), /protected/i);
+      assert.equal(s.read(".eval/rules/main.md"), undefined);
+    }
   }
 });
 

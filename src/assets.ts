@@ -157,12 +157,14 @@ export function propose(store: Store, c: Case, d: Prescription): Change {
 
 // A verified result is only valid for this exact set of cases, configuration and active instructions.
 export function stateHash(store: Store, cases: Case[]) {
-  const files = new Set([".eval/config.yaml", overrides]);
+  if (!isDeepStrictEqual(store.config, store.readConfig()))
+    throw new Error("Configuration changed. Reload the workspace and run healer heal again.");
+  const files = new Set([overrides]);
   for (const c of cases) {
     files.add(rules(c.agent_id));
     const prompt = store.config.prompts[c.agent_id];
     if (prompt) files.add(prompt);
     for (const f of skillFiles(store, c.agent_id)) files.add(f);
   }
-  return digest([cases, [...files].sort().map((f) => [f, store.read(f) ?? null])]);
+  return digest([store.config, cases, [...files].sort().map((f) => [f, store.read(f) ?? null])]);
 }

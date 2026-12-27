@@ -217,6 +217,23 @@ test("judge requires real span and quote, caches only complete positive evidence
   assert.equal(canonical({ b: 2, a: 1 }), canonical({ a: 1, b: 2 }));
 });
 
+test("a fresh negative verdict supersedes a previously cached pass", async (t) => {
+  const s = workspace(t),
+    c = fixture({ rubric: ["Is the answer correct?"] });
+  let calls = 0;
+  const m = fake({
+    judge: ({ span_id }) => ({
+      answers: [{ span_id, yes: ++calls === 1, quote: "ok" }],
+    }),
+  });
+  const run = (fresh) => judge(s, m, c, c.request, answer(), undefined, fresh);
+  assert.ok((await run()).pass);
+  assert.ok((await run()).cached);
+  assert.equal((await run(true)).pass, false);
+  assert.equal((await run()).pass, false);
+  assert.equal(calls, 3);
+});
+
 test("reject paths outside root, including linked and hidden Git targets", (t) => {
   const store = workspace(t);
   symlinkSync(store.root, store.path("link"));

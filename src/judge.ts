@@ -300,6 +300,7 @@ export async function judge(
   });
   const reasons = items.filter((x) => !x.yes).map((x) => x.question);
   if (!reasons.length && !cached) store.set(key, answer);
+  else if (fresh && reasons.length) store.set(key, null);
   return {
     ...base,
     pass: !reasons.length,

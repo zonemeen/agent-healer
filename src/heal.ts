@@ -58,13 +58,24 @@ export interface Report {
   after?: Result[];
   diff?: string;
 }
+// Bump when verification rules change. Old approvals must be rechecked, not migrated.
+const verificationVersion = 2;
 interface Pending {
+  version: number;
   run: string;
   hash: string;
   target: string;
   doctor: Prescription;
   change: Change;
   report: Report;
+}
+function previouslyPassed(store: Store, c: Case) {
+  return store.get(passedKey(c)) || store.get("passed:" + digest(c));
+}
+function checkProtection(store: Store, cases: Case[], remaining: string[]) {
+  for (const c of cases)
+    if (remaining.includes(c.id) && previouslyPassed(store, c))
+      throw new Error("A newly protected case would regress: " + c.id + ". Run healer heal again.");
 }
 const instructions = `You diagnose a single failing agent decision. Return the narrowest reusable fix. Do not patch code, change a test, hardcode a final answer or mention any evaluator. Only return additive instructions in the original language, no markdown fences. Classify into one route:
 tool: use an existing exact tool name and add one short description of its contract. Prefer this for tool choice, parameters and project-specific source selection. If the same intent can be phrased in many ways, give a conditional instruction on the tool rather than gating it on keywords.
@@ -156,7 +167,7 @@ export async function heal(
   const others = cases
     .filter((c) => c.id !== target.id)
     .map((c) => {
-      if (store.get(passedKey(c)) || store.get("passed:" + digest(c))) passing.add(c.id);
+      if (previouslyPassed(store, c)) passing.add(c.id);
       return recorded ? (restore(store, c) ?? c) : c;
     });
   report.protected = [...passing];
@@ -248,8 +259,17 @@ export async function heal(
     report.status = "verified";
     report.after = [...attempt.trials.filter((_, i) => i % 3 === 0), ...checks];
     report.remaining = checks.filter((r) => !r.pass).map((r) => r.id);
+    checkProtection(store, all, report.remaining);
     report.diff = clean(prettyDiff(patch), store.root);
-    const pending: Pending = { run, hash, target: target.id, doctor, change: patch, report };
+    const pending: Pending = {
+      version: verificationVersion,
+      run,
+      hash,
+      target: target.id,
+      doctor,
+      change: patch,
+      report,
+    };
     store.set("pending", pending);
     return report;
   }
@@ -259,6 +279,7 @@ export function apply(store: Store) {
   const verified = store.get<Pending>("pending");
   if (
     !verified ||
+    verified.version !== verificationVersion ||
     verified.run !== store.get("active") ||
     verified.report.status !== "verified" ||
     !verified.report.reproduction ||
@@ -269,6 +290,7 @@ export function apply(store: Store) {
   const target = cases.find((c) => c.id === verified.target);
   if (!target || verified.hash !== stateHash(store, cases))
     throw new Error("Inputs changed after verification. Run healer heal again.");
+  checkProtection(store, cases, verified.report.remaining);
   const expected = propose(store, target, verified.doctor);
   if (digest(expected) !== digest(verified.change))
     throw new Error("Stale patch or modified file. Run healer heal again.");

@@ -120,7 +120,7 @@ export class Codex implements Inference {
               return;
             }
             if (event.type === "error" || event.type === "turn.failed")
-              error = event.error?.message || event.message;
+              error = event.error?.message || event.message || event.type;
             if (event.type === "item.completed" && event.item?.type === "agent_message")
               message = event.item.text;
             if (event.type === "turn.completed" && message) {
@@ -130,16 +130,17 @@ export class Codex implements Inference {
                 tokens: (event.usage?.input_tokens ?? 0) + output_tokens,
                 output_tokens,
               };
-              if (!native) resolve(completed);
             }
           });
+          // turn.completed can still be followed by a failure event or a nonzero exit.
           proc.once("close", (code, signal) => {
             if (code === 0 && completed && !error) return resolve(completed);
             reject(
               new Error(
                 signal
                   ? "Codex timed out or was interrupted (" + signal + ")"
-                  : "Codex failed: " + (error || stderr.slice(-400) || "missing completed turn"),
+                  : "Codex failed: " +
+                      (error || stderr.slice(-400) || (code ? "exit " + code : "missing completed turn")),
               ),
             );
           });
