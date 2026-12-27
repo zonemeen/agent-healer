@@ -38,18 +38,26 @@ export function binding(store: Store, agent: string) {
   if (!value) throw new Error("Empty or missing prompt: " + file);
   return { file, value };
 }
-export function markPrompt(store: Store, agent: string, req: Request) {
+export function markPrompt(store: Store, agent: string, req: Request, legacy = false) {
   const b = binding(store, agent);
   if (!b) return;
-  for (const [index, m] of req.messages.entries()) {
-    if (
-      ["system", "developer"].includes(m.role) &&
-      typeof m.content === "string" &&
-      m.content.includes(b.value)
-    ) {
-      m.content = m.content.replace(b.value, marker);
-      return { index, content: m.content };
+  // Old cases have no saved slot. Only consider exact prefixes split at the
+  // same paragraph boundary used by propose(), then verify the entire slice.
+  let value = b.value;
+  while (value) {
+    for (const [index, m] of req.messages.entries()) {
+      if (
+        ["system", "developer"].includes(m.role) &&
+        typeof m.content === "string" &&
+        m.content.includes(value)
+      ) {
+        m.content = m.content.replace(value, marker);
+        return { index, content: m.content };
+      }
     }
+    const end = value.lastIndexOf("\n\n");
+    if (!legacy || end <= 0) return;
+    value = value.slice(0, end);
   }
 }
 // Keep the marked template local. After an approved edit the original binding
@@ -62,7 +70,7 @@ export function replayRequest(store: Store, c: Case): Request {
   const source = structuredClone(span.base_request ?? span.request);
   const slot = store.get<{ index: number; content: string }>(bindingKey(c));
   if (slot && source.messages[slot.index]) source.messages[slot.index].content = slot.content;
-  else if (usesBinding(c.request)) markPrompt(store, c.agent_id, source);
+  else if (usesBinding(c.request)) markPrompt(store, c.agent_id, source, true);
   const saved = digest(c.request);
   if (digest(slice(source, store.root)) !== saved) return c.request;
   const full = slice(source, store.root, true);

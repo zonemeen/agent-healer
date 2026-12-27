@@ -235,9 +235,39 @@ test("a bound prompt is located before masking and all persisted copies stay pri
   const span = store.span(saved.source.span_id);
   assert.equal(span.response.output_tokens, 10);
   assert.ok(!JSON.stringify([saved, span]).includes(store.root));
+  const count = () => store.db.prepare("SELECT count(*) AS n FROM kv").get().n;
+  const n = count();
+  assert.equal(cli(store)("audit", path, "--save", "bound", "-m", "Already present").status, 2);
+  assert.equal(count(), n);
   store.write("prompt.md", "Read the latest data.");
   const live = prepare(store, saved.agent_id, saved.request);
   assert.equal(live.messages[0].content, "Context: Read the latest data.");
+});
+
+test("redaction and window selection use the same source when saving an audit case", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const req = request("longlocalpart@example.com");
+  req.messages.splice(
+    1,
+    0,
+    { role: "user", content: "Remember the prior instruction." },
+    { role: "assistant", content: "OK" },
+  );
+  await audit(s, fake(), [checkpoint("masked", { request: req })], {
+    save: "masked",
+    message: "Check response",
+  });
+  const [c] = s.cases();
+  assert.doesNotMatch(JSON.stringify(c), /longlocalpart/);
+  const m = fake({
+    decision: ({ messages }) => {
+      assert.equal(messages.length, 4);
+      assert.equal(messages.at(-1).content, "<EMAIL>");
+      return answer("ready");
+    },
+  });
+  assert.ok((await runCase(s, m, c)).pass);
 });
 
 test("saving refuses redaction that would turn a failed assertion into a pass", (t) => {

@@ -137,6 +137,9 @@ export class Store {
   set(key: string, value: unknown) {
     this.db.prepare("INSERT OR REPLACE INTO kv(key,value) VALUES (?,?)").run(key, JSON.stringify(value));
   }
+  unset(key: string) {
+    this.db.prepare("DELETE FROM kv WHERE key=?").run(key);
+  }
   close() {
     this.db.close();
   }

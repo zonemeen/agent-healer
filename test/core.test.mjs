@@ -223,15 +223,19 @@ test("a fresh negative verdict supersedes a previously cached pass", async (t) =
   let calls = 0;
   const m = fake({
     judge: ({ span_id }) => ({
-      answers: [{ span_id, yes: ++calls === 1, quote: "ok" }],
+      answers: [{ span_id, yes: [1, 3, 4].includes(++calls), quote: "ok" }],
     }),
   });
   const run = (fresh) => judge(s, m, c, c.request, answer(), undefined, fresh);
   assert.ok((await run()).pass);
   assert.ok((await run()).cached);
-  assert.equal((await run(true)).pass, false);
+  const mixed = await Promise.all([run(true), run(true), run(true)]);
+  assert.deepEqual(
+    mixed.map((r) => r.pass),
+    [false, true, true],
+  );
   assert.equal((await run()).pass, false);
-  assert.equal(calls, 3);
+  assert.equal(calls, 5);
 });
 
 test("reject paths outside root, including linked and hidden Git targets", (t) => {

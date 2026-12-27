@@ -4,7 +4,7 @@ import { cpSync, readFileSync } from "node:fs";
 import { judge, runCase } from "../dist/judge.js";
 import { flag } from "../dist/cases.js";
 import { heal, apply } from "../dist/heal.js";
-import { prepare } from "../dist/assets.js";
+import { bindingKey, prepare } from "../dist/assets.js";
 import { workspace, request, answer, call, record, fake, plan, fixture, tool } from "./helpers.mjs";
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -179,12 +179,51 @@ test("changing a bound prompt keeps the original context and never overrides a c
     },
   });
   assert.equal((await runCase(s, m, c)).context, "restored");
+  s.unset(bindingKey(c));
+  s.write("system.md", "Original instructions\n\nAdded rule");
+  assert.equal((await runCase(s, m, c)).context, "restored");
   c.request.messages[0].content += " manual";
   assert.equal((await runCase(s, m, c)).context, "slice");
   assert.deepEqual(seen, [
     [4, "Prefix Current instructions suffix"],
-    [2, "Prefix Current instructions suffix manual"],
+    [4, "Prefix Original instructions\n\nAdded rule suffix"],
+    [2, "Prefix Original instructions\n\nAdded rule suffix manual"],
   ]);
+});
+
+test("restoring prior messages never exports recorded file, image or audio payloads", async (t) => {
+  const s = workspace(t);
+  const q = request("Answer my question using the earlier text.");
+  q.messages.splice(
+    1,
+    0,
+    {
+      role: "user",
+      content: [
+        { type: "text", text: "Read the earlier text." },
+        { type: "file", file: { file_data: "FILE_CANARY" } },
+        { type: "image_url", image_url: { url: "IMAGE_CANARY" } },
+        { type: "input_audio", input_audio: { data: "AUDIO_CANARY" } },
+      ],
+    },
+    { role: "assistant", content: "Received", audio: { data: "VOICE_CANARY" } },
+  );
+  const span = record(s, q, answer());
+  const c = await flag(s, fake(), "last", "Check the answer", { rubric: ["Did it answer?"] });
+  const m = fake({
+    decision: (data) => {
+      assert.match(JSON.stringify(data), /earlier text.*media omitted/);
+      assert.doesNotMatch(JSON.stringify(data), /CANARY/);
+      return answer();
+    },
+    judge: (data) => {
+      assert.doesNotMatch(JSON.stringify(data), /CANARY/);
+      return { answers: [{ span_id: data.span_id, yes: true, quote: "ok" }] };
+    },
+  });
+  assert.equal((await runCase(s, m, c)).context, "restored");
+  assert.ok((await runCase(s, m, c, { recorded: true, fresh: true })).pass);
+  assert.match(JSON.stringify(s.span(span.span_id)), /FILE_CANARY/);
 });
 
 test("reported remaining failures are distinct from new regressions, and a tier change keeps history", async (t) => {

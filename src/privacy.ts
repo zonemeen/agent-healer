@@ -26,6 +26,7 @@ export function clean(text: string, root: string): string {
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "<EMAIL>")
     .replace(/(?<!\d)(?:(?:\+?86[- ]?)?1[3-9]\d{9}|\+\d[\d -]{8,14}\d)(?!\d)/g, "<PHONE>");
 }
+const mediaParts = new Set(["file", "input_file", "image_url", "input_image", "input_audio"]);
 export function scrub<T>(v: T, root: string): T {
   function visit(value: unknown): unknown {
     if (typeof value === "number" && /^1[3-9]\d{9}$/.test(String(value))) return "<PHONE>";
@@ -45,17 +46,22 @@ export function scrub<T>(v: T, root: string): T {
     if (Array.isArray(value)) return value.map(visit);
     if (value && typeof value === "object") {
       const request = "messages" in value && Array.isArray(value.messages);
+      const message = "role" in value && typeof value.role === "string";
       return Object.fromEntries(
         Object.entries(value)
-          .filter(([key]) => !request || !transport.has(key))
+          .filter(([key]) => (!request || !transport.has(key)) && !(message && key === "audio"))
           .map(([k, x]) => [
             clean(k, root),
-            /^(?:authorization|password|secret|access_token|refresh_token|api[_-]?key|x-api-key|cookie|set-cookie|token)$/i.test(
-              k,
-            ) &&
-            (typeof x === "string" || typeof x === "number")
-              ? "<SECRET>"
-              : visit(x),
+            message && k === "content" && Array.isArray(x)
+              ? x.map((part) =>
+                  mediaParts.has(part?.type) ? { type: "text", text: "[media omitted]" } : visit(part),
+                )
+              : /^(?:authorization|password|secret|access_token|refresh_token|api[_-]?key|x-api-key|cookie|set-cookie|token)$/i.test(
+                    k,
+                  ) &&
+                  (typeof x === "string" || typeof x === "number")
+                ? "<SECRET>"
+                : visit(x),
           ]),
       );
     }
@@ -65,7 +71,9 @@ export function scrub<T>(v: T, root: string): T {
 }
 // Keep complete assistant/tool groups. The unabridged request stays in the local trace.
 export function slice(req: Request, root: string, full = false): Request {
-  const copy = structuredClone(req);
+  // Saved audit spans are already redacted. Choose the window and truncate
+  // receipts on that same representation for both creation and restoration.
+  const copy = scrub(req, root);
   const last = copy.messages.findLastIndex((m) => m.role === "user");
   const index = copy.messages.findLastIndex(
     (m, i) => i < last && m.role === "user" && getText(m.content).length > 12,
@@ -76,14 +84,8 @@ export function slice(req: Request, root: string, full = false): Request {
   for (const m of copy.messages) {
     if (!full && m.role === "tool" && typeof m.content === "string" && m.content.length > 6000)
       m.content = m.content.slice(0, 4000) + "\n[…truncated…]\n" + m.content.slice(-1500);
-    if (Array.isArray(m.content))
-      m.content = m.content.map((part) =>
-        part?.type === "image_url" || part?.type === "input_audio"
-          ? { type: "text", text: "[media omitted]" }
-          : part,
-      );
   }
   delete copy.stream;
   delete copy.stream_options;
-  return scrub(copy, root);
+  return copy;
 }

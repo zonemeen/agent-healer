@@ -318,8 +318,10 @@ export async function judge(
     return { ...a, question: questions[i], span_id };
   });
   const reasons = items.filter((x) => !x.yes).map((x) => x.question);
-  if (!reasons.length && !cached) store.set(key, answer);
-  else if (fresh && reasons.length) store.set(key, null);
+  // Independent trials can finish in any order. A late yes in a mixed batch
+  // must not repopulate the cache invalidated by a no.
+  if (fresh && reasons.length) store.unset(key);
+  if (!fresh && !cached && !reasons.length) store.set(key, answer);
   return {
     ...base,
     pass: !reasons.length,

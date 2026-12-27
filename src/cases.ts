@@ -236,7 +236,8 @@ export function buildCase(store: Store, turn: Turn, complaint: string, checks: C
   const req = structuredClone(turn.base_request ?? turn.request);
   const slot = markPrompt(store, turn.agent_id, req);
   const group = cluster(checks);
-  const existing = store.cases().filter((c) => c.tier === "smoke");
+  const cases = store.cases();
+  const existing = cases.filter((c) => c.tier === "smoke");
   const c: Case = {
     version: 1,
     id: caseId ?? "case-" + digest([turn.span_id, complaint]).slice(0, 10),
@@ -254,6 +255,7 @@ export function buildCase(store: Store, turn: Turn, complaint: string, checks: C
     checks,
   };
   validateChecks(c.checks, toolsOf(c.request), c.source.step);
+  if (cases.some((saved) => saved.id === c.id)) throw new Error("Case already exists: " + c.id);
   if (slot) store.set(bindingKey(c), scrub(slot, store.root));
   return c;
 }
