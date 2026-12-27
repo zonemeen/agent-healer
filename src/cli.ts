@@ -48,6 +48,7 @@ function resultLine(r: Result) {
     " [" +
     r.stage +
     "] " +
+    (r.context ? "(" + r.context + ") " : "") +
     r.reasons.join(" · ") +
     (r.cached ? " (cached)" : "")
   );
@@ -287,9 +288,7 @@ export async function main(argv: string[]) {
           " more calls.",
       );
       lines.push("Scope: one model decision. Task outcome not verified.");
-      if (report.slice_control) lines.push("Live control (slice) " + resultLine(report.slice_control));
-      if (report.reproduction)
-        lines.push("Live control (" + report.context + ") " + resultLine(report.reproduction));
+      if (report.reproduction) lines.push("Live control " + resultLine(report.reproduction));
       for (const a of report.attempts) {
         lines.push("[" + a.route + "] " + a.reason);
         if (a.error) lines.push(a.error);

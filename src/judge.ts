@@ -12,7 +12,7 @@ import {
   type Inference,
 } from "./protocol.js";
 import { canonical, digest, Store } from "./store.js";
-import { prepare, type Change } from "./assets.js";
+import { liveRequest, replayRequest, type Change } from "./assets.js";
 import { decide } from "./model.js";
 import { scrub } from "./privacy.js";
 
@@ -364,8 +364,8 @@ export async function runCase(
   store: Store,
   model: Inference,
   c: Case,
-  options: { recorded?: boolean; patch?: Change; fresh?: boolean } = {},
-) {
+  options: { recorded?: boolean; patch?: Change; fresh?: boolean; input?: Request } = {},
+): Promise<Result> {
   if (options.recorded) {
     const span = store.span(c.source.span_id);
     if (
@@ -393,6 +393,16 @@ export async function runCase(
       usage,
     };
   }
-  const req = scrub(prepare(store, c.agent_id, c.request, options.patch), store.root);
-  return judge(store, model, c, req, await decide(model, req, c.replay), undefined, options.fresh);
+  const input = options.input ?? replayRequest(store, c);
+  const req = liveRequest(store, c, input, options.patch);
+  const result = await judge(
+    store,
+    model,
+    c,
+    req,
+    await decide(model, req, c.replay),
+    undefined,
+    options.fresh,
+  );
+  return { ...result, context: input === c.request ? "slice" : "restored" };
 }

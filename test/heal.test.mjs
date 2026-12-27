@@ -303,6 +303,22 @@ test("a hidden input blocks a constant answer without teaching the repair its te
   }
 });
 
+test("a patch cannot turn a distinct holdout into the same model input", async (t) => {
+  const s = workspace(t);
+  const c = fixture({ contains: ["ready"] });
+  const other = structuredClone(c);
+  other.request.messages[0].content += "\n\n" + plan().rule;
+  s.saveCase(c);
+  s.saveCase({ ...other, id: "reserved", tier: "holdout" });
+  const m = fake({
+    doctor: () => plan(),
+    decision: (q) => answer(q.messages[0].content.includes(plan().rule) ? "ready" : "wrong"),
+  });
+  await assert.rejects(heal(s, m), /duplicate holdout/i);
+  assert.equal(m.count, 5);
+  assert.throws(() => apply(s), /No verified/);
+});
+
 test("a restored recorded guard cannot lose a relevant earlier turn", async (t) => {
   const store = workspace(t);
   const req = request("Use the label that the current account is allowed to see.");
@@ -325,18 +341,20 @@ test("a restored recorded guard cannot lose a relevant earlier turn", async (t) 
           ? messages[0].content === "Be accurate."
             ? "wrong"
             : "OK"
-          : messages.length === 2
+          : messages.length === 2 || messages[0].content === "Be accurate."
             ? "private"
             : "public",
       ),
   });
-  const report = await heal(store, model, "target", true);
-  assert.equal(report.status, "rejected");
-  assert.deepEqual(
-    report.attempts.map((a) => a.regressions),
-    [["guard"], ["guard"]],
-  );
-  assert.throws(() => apply(store));
+  for (const recorded of [false, true]) {
+    const report = await heal(store, model, "target", recorded);
+    assert.equal(report.status, "rejected");
+    assert.deepEqual(
+      report.attempts.map((a) => a.regressions),
+      [["guard"], ["guard"]],
+    );
+    assert.throws(() => apply(store));
+  }
 });
 
 test("a development retry leaves the final input unseen and applies only the verified change", async (t) => {

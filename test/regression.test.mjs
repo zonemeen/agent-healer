@@ -79,7 +79,9 @@ test("a recovered slice cannot give an irrelevant patch credit", async (t) => {
     doctor: () => plan("prompt", { rule: "Use polite greetings." }),
     decision: (req) => answer("", [call("read", req.messages.length === 4 ? "legacy.txt" : "VERSION")]),
   });
-  assert.ok((await runCase(s, model, c)).pass);
+  const portable = { ...c, source: { ...c.source, span_id: "no-local-span" } };
+  assert.ok((await runCase(s, model, portable)).pass);
+  assert.equal((await runCase(s, model, c)).pass, false);
   const r = await heal(s, model, c.id, true);
   assert.equal(r.status, "rejected");
   assert.throws(() => apply(s));
@@ -99,24 +101,90 @@ test("restored history is identical for the baseline and the three trials", asyn
   });
   const r = await heal(s, m, c.id, true);
   assert.equal(r.status, "verified");
-  assert.deepEqual(sizes, [2, 4, 4, 4, 4]);
+  assert.deepEqual(sizes, [4, 4, 4, 4]);
   assert.equal(r.context, "restored");
-  assert.equal(r.slice_control.pass, true);
   assert.equal(r.reproduction.pass, false);
   assert.equal(r.remaining.length, 0);
 });
 
-test("recorded control that passes with and without prior context clears pending approval", async (t) => {
+test("a passing complete control clears pending approval even if the slice would fail", async (t) => {
   const s = workspace(t);
   const c = await contextCase(s);
   s.set("pending", { stale: true });
-  const m = fake({ decision: () => answer("", [call()]) });
+  const m = fake({
+    decision: (q) => answer("", [call("read", q.messages.length === 4 ? "VERSION" : "legacy.txt")]),
+  });
   const r = await heal(s, m, c.id, true);
-  assert.equal(m.count, 2);
+  assert.equal(m.count, 1);
+  assert.equal(r.context, "restored");
+  assert.equal(r.reproduction.pass, true);
   assert.equal(r.status, "no-failure");
   assert.equal(r.attempts.length, 0);
   assert.equal(s.get("pending"), null);
   assert.throws(() => apply(s));
+});
+
+test("live test and repair restore a matching redacted receipt but honor an edited request", async (t) => {
+  const s = workspace(t),
+    q = request();
+  q.messages.push(
+    { role: "assistant", tool_calls: [{ id: "r", function: call() }] },
+    {
+      role: "tool",
+      tool_call_id: "r",
+      content: "a".repeat(4500) + " ANSWER reviewer@example.com " + "b".repeat(2000),
+    },
+  );
+  record(s, q, answer("unknown"));
+  const c = await flag(s, fake(), "last", "Check the receipt", { contains: "ANSWER" });
+  assert.doesNotMatch(c.request.messages.at(-1).content, /ANSWER/);
+  const m = fake({
+    decision: ({ messages }) => {
+      const text = messages.at(-1).content;
+      assert.doesNotMatch(text, /reviewer@example/);
+      return answer(text.includes("ANSWER <EMAIL>") ? "ANSWER" : "unknown");
+    },
+  });
+  const result = await runCase(s, m, c);
+  assert.ok(result.pass);
+  assert.equal(result.context, "restored");
+  const report = await heal(s, m, c.id);
+  assert.equal(report.status, "no-failure");
+  assert.deepEqual(
+    report.baseline.map((r) => r.context),
+    ["restored"],
+  );
+  assert.equal(m.count, 2);
+  c.request.messages[1].content = "Use a different request";
+  const edited = await runCase(s, m, c);
+  assert.equal(edited.context, "slice");
+  assert.equal(edited.pass, false);
+});
+
+test("changing a bound prompt keeps the original context and never overrides a curated template", async (t) => {
+  const s = workspace(t);
+  s.write(".eval/config.yaml", "prompts: {main: system.md}\n");
+  s.config = s.readConfig();
+  s.write("system.md", "Original instructions");
+  const q = { ...request(), messages: structuredClone(history) };
+  q.messages[0].content = "Prefix Original instructions suffix";
+  record(s, q, answer());
+  const c = await flag(s, fake(), "last", "Reply OK", { contains: "ok" });
+  s.write("system.md", "Current instructions");
+  const seen = [];
+  const m = fake({
+    decision: ({ messages }) => {
+      seen.push([messages.length, messages[0].content]);
+      return answer();
+    },
+  });
+  assert.equal((await runCase(s, m, c)).context, "restored");
+  c.request.messages[0].content += " manual";
+  assert.equal((await runCase(s, m, c)).context, "slice");
+  assert.deepEqual(seen, [
+    [4, "Prefix Current instructions suffix"],
+    [2, "Prefix Current instructions suffix manual"],
+  ]);
 });
 
 test("reported remaining failures are distinct from new regressions, and a tier change keeps history", async (t) => {
@@ -429,6 +497,23 @@ test("a copy of the training request is not an independent holdout", async (t) =
   s.saveCase(c);
   s.saveCase({ ...c, id: "second", tier: "holdout", checks: { contains: ["two"] } });
   const model = fake();
+  await assert.rejects(heal(s, model), /duplicate holdout/i);
+  assert.equal(model.count, 0);
+  s.saveCase(
+    {
+      ...c,
+      id: "second",
+      tier: "holdout",
+      agent_id: "other",
+      request: {
+        ...c.request,
+        model: "original-model",
+        stream: true,
+        stream_options: { include_usage: true },
+      },
+    },
+    true,
+  );
   await assert.rejects(heal(s, model), /duplicate holdout/i);
   assert.equal(model.count, 0);
 });

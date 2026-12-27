@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { id, userText, type Request, type Case } from "./protocol.js";
 import { Store, digest, yaml } from "./store.js";
-import { clean } from "./privacy.js";
+import { clean, slice, scrub } from "./privacy.js";
 
 export const prescription = z.strictObject({
   route: z.enum(["prompt", "tool", "skill", "harness"]),
@@ -41,17 +41,34 @@ export function binding(store: Store, agent: string) {
 export function markPrompt(store: Store, agent: string, req: Request) {
   const b = binding(store, agent);
   if (!b) return;
-  for (const m of req.messages) {
+  for (const [index, m] of req.messages.entries()) {
     if (
       ["system", "developer"].includes(m.role) &&
       typeof m.content === "string" &&
       m.content.includes(b.value)
     ) {
       m.content = m.content.replace(b.value, marker);
-      break;
+      return { index, content: m.content };
     }
   }
 }
+// Keep the marked template local. After an approved edit the original binding
+// may no longer occur verbatim in the trace. Never reuse it for an edited case.
+export const bindingKey = (c: Case) => "binding:" + digest([c.source.span_id, c.request]);
+
+export function replayRequest(store: Store, c: Case): Request {
+  const span = store.span(c.source.span_id);
+  if (!span?.request || span.trace_id !== c.source.trace_id || span.agent_id !== c.agent_id) return c.request;
+  const source = structuredClone(span.base_request ?? span.request);
+  const slot = store.get<{ index: number; content: string }>(bindingKey(c));
+  if (slot && source.messages[slot.index]) source.messages[slot.index].content = slot.content;
+  else if (usesBinding(c.request)) markPrompt(store, c.agent_id, source);
+  const saved = digest(c.request);
+  if (digest(slice(source, store.root)) !== saved) return c.request;
+  const full = slice(source, store.root, true);
+  return digest(full) === saved ? c.request : full;
+}
+
 function usesBinding(req: Request) {
   return req.messages.some(
     (m) =>
@@ -115,6 +132,9 @@ export function prepare(store: Store, agent: string, req: Request, patch?: Chang
   }
   return copy;
 }
+export function liveRequest(store: Store, c: Case, input: Request, patch?: Change) {
+  return scrub(prepare(store, c.agent_id, input, patch), store.root);
+}
 export function propose(store: Store, c: Case, d: Prescription): Change {
   const agent = c.agent_id;
   const rule = clean(d.rule.trim(), store.root);
@@ -166,5 +186,9 @@ export function stateHash(store: Store, cases: Case[]) {
     if (prompt) files.add(prompt);
     for (const f of skillFiles(store, c.agent_id)) files.add(f);
   }
-  return digest([store.config, cases, [...files].sort().map((f) => [f, store.read(f) ?? null])]);
+  return digest([
+    store.config,
+    cases.map((c) => [c, digest(replayRequest(store, c))]),
+    [...files].sort().map((f) => [f, store.read(f) ?? null]),
+  ]);
 }

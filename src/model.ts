@@ -220,12 +220,16 @@ export function textInput(req: Request, live = true) {
   const [system, user] = parsed.data.messages;
   return [system.content, user.content] as const;
 }
+export function chatInput(req: Request) {
+  const { stream, stream_options, model, ...body } = req;
+  return body;
+}
 export async function decide(model: Inference, req: Request, replay?: "codex-text"): Promise<Decision> {
   if (replay === "codex-text") {
     if (!model.text) throw new Error("Native text replay unavailable");
     return model.text(...textInput(req));
   }
-  const { stream, stream_options, model: requestedModel, ...body } = req;
+  const body = chatInput(req);
   const format = model instanceof Codex && body.tools?.length ? toolFormat(body.tools) : decisionSchema;
   const argumentFormat =
     format === decisionSchema

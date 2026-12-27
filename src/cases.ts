@@ -9,7 +9,7 @@ import {
   type Inference,
   type Request,
 } from "./protocol.js";
-import { markPrompt } from "./assets.js";
+import { bindingKey, markPrompt } from "./assets.js";
 import { Store, digest } from "./store.js";
 import { clean, slice, scrub } from "./privacy.js";
 
@@ -234,7 +234,7 @@ export async function flag(
 }
 export function buildCase(store: Store, turn: Turn, complaint: string, checks: Checks, caseId?: string) {
   const req = structuredClone(turn.base_request ?? turn.request);
-  markPrompt(store, turn.agent_id, req);
+  const slot = markPrompt(store, turn.agent_id, req);
   const group = cluster(checks);
   const existing = store.cases().filter((c) => c.tier === "smoke");
   const c: Case = {
@@ -254,6 +254,7 @@ export function buildCase(store: Store, turn: Turn, complaint: string, checks: C
     checks,
   };
   validateChecks(c.checks, toolsOf(c.request), c.source.step);
+  if (slot) store.set(bindingKey(c), scrub(slot, store.root));
   return c;
 }
 export async function calibrate(

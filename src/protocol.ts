@@ -108,6 +108,7 @@ export type Case = z.infer<typeof caseSchema>;
 
 export interface Result {
   scope: "decision" | "recorded-trace";
+  context?: "slice" | "restored";
   usage?: { steps: number; tokens?: number; latency_ms?: number };
   id: string;
   span_id: string;

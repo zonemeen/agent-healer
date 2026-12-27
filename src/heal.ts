@@ -1,10 +1,10 @@
-import { requireCalls } from "./model.js";
+import { chatInput, requireCalls, textInput } from "./model.js";
 import { randomUUID } from "node:crypto";
 import { createTwoFilesPatch } from "diff";
 import { Store, digest, passedKey } from "./store.js";
 import {
-  markPrompt,
-  prepare,
+  liveRequest,
+  replayRequest,
   prescription,
   propose,
   stateHash,
@@ -13,7 +13,7 @@ import {
 } from "./assets.js";
 import { runCase } from "./judge.js";
 import type { Case, Inference, Result } from "./protocol.js";
-import { clean, slice, scrub } from "./privacy.js";
+import { clean, scrub } from "./privacy.js";
 
 export async function batch<T, R>(items: T[], worker: (item: T) => Promise<R>) {
   const results: R[] = [];
@@ -48,7 +48,6 @@ export interface Report {
   scope: "decision";
   budget: { minimum: number; controls: number; rubric_cases: number; retry_minimum: number };
   context?: "slice" | "restored";
-  slice_control?: Result;
   reproduction?: Result;
   remaining: string[];
   protected: string[];
@@ -84,17 +83,6 @@ skill: only for specialized rules with reliable literal keywords. Use a distinct
 harness: architecture, loops, budget or tool implementation failures. Give a concrete engineering recommendation in reason and no rule.
 Use an empty string for unused tool or trigger. Give a short Chinese reason tied to the actual failure. Respect all historical checks. When variants are provided, the repair must also work with other wording for the same task. Avoid triggers specific to the example and respect differing output formats. If a prior candidate failed, address its counterexamples. Do not alter general safety requirements.`;
 
-// Only widen a slice that still matches its source. A curated YAML edit takes precedence.
-function restore(store: Store, c: Case): Case | undefined {
-  const span = store.span(c.source.span_id);
-  if (!span?.request || span.trace_id !== c.source.trace_id || span.agent_id !== c.agent_id) return;
-  const source = structuredClone(span.base_request ?? span.request);
-  markPrompt(store, c.agent_id, source);
-  if (digest(slice(source, store.root)) !== digest(c.request)) return;
-  const request = slice(source, store.root, true);
-  if (digest(request) !== digest(c.request)) return { ...c, request };
-}
-
 export async function heal(
   store: Store,
   model: Inference,
@@ -111,8 +99,16 @@ export async function heal(
   if (!cases.length || holdout.some((c) => c.id === targetId))
     throw new Error("Holdout cases can only verify a candidate. Choose a development case.");
   if (targetId && !cases.some((c) => c.id === targetId)) throw new Error("Unknown case: " + targetId);
-  if (holdout.length) {
-    const key = (c: Case) => digest([c.agent_id, (restore(store, c) ?? c).request]);
+  // Resolve once for all verification stages. Use saved cases for history keys.
+  const inputs = new Map(all.map((c) => [c, replayRequest(store, c)]));
+  const live = (c: Case, patch?: Change, fresh = true) =>
+    runCase(store, model, c, { input: inputs.get(c), patch, fresh });
+  function checkHoldouts(patch?: Change) {
+    if (!holdout.length) return;
+    const key = (c: Case) => {
+      const req = liveRequest(store, c, inputs.get(c)!, patch);
+      return digest(c.replay ? textInput(req) : chatInput(req));
+    };
     const seen = new Set(cases.map(key));
     for (const c of holdout) {
       const input = key(c);
@@ -120,6 +116,7 @@ export async function heal(
       seen.add(input);
     }
   }
+  checkHoldouts();
   const controls = recorded ? 1 : cases.length;
   const retry_minimum = 1 + 3 + all.length - 1;
   const rubric_cases = all.filter((c) => c.checks.rubric?.length).length;
@@ -127,7 +124,9 @@ export async function heal(
   const budget = { minimum, controls, rubric_cases, retry_minimum };
   requireCalls(model, minimum, "One repair attempt");
   const hash = stateHash(store, all);
-  const baseline = await batch(cases, (c) => runCase(store, model, c, { recorded }));
+  const baseline = await batch(cases, (c) =>
+    recorded ? runCase(store, model, c, { recorded }) : live(c, undefined, false),
+  );
   const report: Report = {
     budget,
     status: "no-failure",
@@ -140,21 +139,11 @@ export async function heal(
   let target: Case | undefined;
   for (const [i, c] of cases.entries()) {
     if ((targetId && c.id !== targetId) || (recorded && baseline[i].pass)) continue;
-    let candidate = c;
-    let current = recorded ? await runCase(store, model, c, { fresh: true }) : baseline[i];
-    report.slice_control = undefined;
-    if (current.pass) {
-      const full = restore(store, c);
-      if (full) {
-        report.slice_control = current;
-        candidate = full;
-        current = await runCase(store, model, full, { fresh: true });
-      }
-    }
-    report.context = candidate === c ? "slice" : "restored";
+    const current = recorded ? await live(c) : baseline[i];
+    report.context = current.context;
     report.reproduction = current;
     if (!current.pass) {
-      target = candidate;
+      target = c;
       break;
     }
   }
@@ -163,13 +152,8 @@ export async function heal(
   report.target = target.id;
   report.status = "rejected";
   const passing = new Set(baseline.filter((r) => r.pass && r.id !== target.id).map((r) => r.id));
-  // Look up historical passes using the saved case, before restoring the original conversation.
-  const others = cases
-    .filter((c) => c.id !== target.id)
-    .map((c) => {
-      if (previouslyPassed(store, c)) passing.add(c.id);
-      return recorded ? (restore(store, c) ?? c) : c;
-    });
+  const others = cases.filter((c) => c.id !== target.id);
+  for (const c of others) if (previouslyPassed(store, c)) passing.add(c.id);
   report.protected = [...passing];
   const context = (c: Case) => ({ id: c.id, complaint: c.complaint, checks: c.checks });
   // A task can have several inputs with the same contract. An existing miss on
@@ -189,7 +173,7 @@ export async function heal(
   budget.retry_minimum += 2 * variants.length;
   budget.minimum += 2 * variants.length;
   const previous: unknown[] = [];
-  const req = prepare(store, target.agent_id, target.request);
+  const req = liveRequest(store, target, inputs.get(target)!);
   for (let n = 0; n < 2; n++) {
     requireCalls(
       model,
@@ -218,7 +202,7 @@ export async function heal(
     let patch: Change;
     try {
       patch = propose(store, target, doctor);
-      if (digest(prepare(store, target.agent_id, target.request, patch)) === digest(req))
+      if (digest(liveRequest(store, target, inputs.get(target)!, patch)) === digest(req))
         throw new Error("Patch does not change the request");
     } catch (error) {
       attempt.error = (error as Error).message;
@@ -227,12 +211,12 @@ export async function heal(
     }
     // Three independent model invocations. Never let a passing judge cache satisfy pass^3.
     const trials = [target, ...variants].flatMap((c) => [c, c, c]);
-    attempt.trials = await batch(trials, (c) => runCase(store, model, c, { patch, fresh: true }));
+    attempt.trials = await batch(trials, (c) => live(c, patch));
     if (!attempt.trials.every((r) => r.pass)) {
       previous.push({ doctor, failed: attempt.trials.filter((r) => !r.pass) });
       continue;
     }
-    const checks = await batch(guards, (c) => runCase(store, model, c, { patch, fresh: true }));
+    const checks = await batch(guards, (c) => live(c, patch));
     const regressions = checks.filter((r) => !r.pass && passing.has(r.id));
     attempt.regressions = regressions.map((r) => r.id);
     if (regressions.length) {
@@ -249,9 +233,8 @@ export async function heal(
     // Only the first candidate to clear the public cases sees this final test.
     // Never feed a holdout failure back into diagnosis or a second attempt.
     if (holdout.length) {
-      report.holdout = await batch(holdout, (c) =>
-        runCase(store, model, restore(store, c) ?? c, { patch, fresh: true }),
-      );
+      checkHoldouts(patch);
+      report.holdout = await batch(holdout, (c) => live(c, patch));
       if (report.holdout.some((result) => !result.pass)) return report;
     }
     if (hash !== stateHash(store, store.cases()) || run !== store.get("active"))
