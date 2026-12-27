@@ -191,7 +191,15 @@ export async function main(argv: string[]) {
       if (comparison) {
         for (const kind of ["improved", "regressed"] as const)
           for (const [group, ids] of Object.entries(comparison[kind]))
-            if (ids.length) lines.push(group + " " + kind + ": " + ids.join(", "));
+            if (ids.length) {
+              const label =
+                group === "usage"
+                  ? kind === "regressed"
+                    ? "Usage not recorded"
+                    : "Usage added"
+                  : group + " " + kind;
+              lines.push(label + ": " + ids.join(", "));
+            }
         lines.push(failed ? "Regression detected." : "No regressions.");
       }
       if (o.save) lines.push("Saved .eval/cases/" + o.save + ".yaml");

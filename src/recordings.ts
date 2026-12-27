@@ -48,6 +48,7 @@ const fn = z.object({
   type: z.literal("function"),
   name,
   parameters: record.nullish(),
+  strict: z.boolean().nullish(),
   description: z.string().nullish(),
 });
 const call = z.object({
@@ -73,7 +74,7 @@ const output = z.union([assistant, call, reasoning]);
 const choice = z.enum(["none", "auto", "required"]);
 const responses = z.object({
   protocol: z.literal("responses"),
-  request: z.object({
+  request: z.looseObject({
     ...base,
     instructions: z.string().nullish(),
     tools: z.array(fn).nullish(),
@@ -96,11 +97,11 @@ const responses = z.object({
     ]),
     previous_response_id: z.null().optional(),
     conversation: z.null().optional(),
-    reasoning: z.object({ effort: z.string().nullish() }).nullish(),
+    reasoning: z.looseObject({ effort: z.string().nullish() }).nullish(),
     tool_choice: z.union([choice, z.object({ type: z.literal("function"), name })]).nullish(),
     parallel_tool_calls: z.boolean().nullish(),
     max_output_tokens: z.number().nullish(),
-    text: z.object({ format: record.optional() }).nullish(),
+    text: z.looseObject({ format: record.optional() }).nullish(),
   }),
   response: z.object({
     status: z.literal("completed"),
@@ -111,13 +112,14 @@ const responses = z.object({
 });
 function fromResponses({ request: r, response: s }: z.infer<typeof responses>) {
   const messages: Request["messages"] = [];
-  if (r.instructions) messages.push({ role: "developer", content: r.instructions });
-  const tools = r.tools ?? [];
+  const { input, tools: declared, instructions, ...settings } = r;
+  if (instructions) messages.push({ role: "developer", content: instructions });
+  const tools = declared ?? [];
   // Responses flattens one turn into several parts, including parallel calls.
   let current: ReturnType<typeof turn> | undefined;
-  if (typeof r.input === "string") messages.push({ role: "user", content: r.input });
+  if (typeof input === "string") messages.push({ role: "user", content: input });
   else
-    for (const item of r.input) {
+    for (const item of input) {
       if (item.type === "reasoning") continue;
       if (item.type === "additional_tools") {
         tools.push(...item.tools);
@@ -147,14 +149,11 @@ function fromResponses({ request: r, response: s }: z.infer<typeof responses>) {
   }
   return {
     request: {
+      ...settings,
       messages,
-      model: r.model,
-      temperature: r.temperature,
-      top_p: r.top_p,
       reasoning_effort: r.reasoning?.effort,
       max_tokens: r.max_output_tokens,
       response_format: r.text?.format,
-      parallel_tool_calls: r.parallel_tool_calls,
       tools: tools.map(({ type, parameters, ...f }) => ({
         type,
         function: { ...f, parameters: parameters ?? undefined },
@@ -175,7 +174,7 @@ const toolResult = z.object({
 });
 const anthropic = z.object({
   protocol: z.literal("anthropic"),
-  request: z.object({
+  request: z.looseObject({
     ...base,
     system: content(text).optional(),
     max_tokens: z.number().optional(),
@@ -216,9 +215,10 @@ const anthropic = z.object({
 });
 function fromAnthropic({ request: r, response: s }: z.infer<typeof anthropic>) {
   const messages: Request["messages"] = [];
-  if (r.system) messages.push({ role: "system", content: r.system });
+  const { system, messages: raw, tools, ...settings } = r;
+  if (system) messages.push({ role: "system", content: system });
   const args = ({ name, input }: z.infer<typeof toolUse>) => ({ name, arguments: JSON.stringify(input) });
-  for (const { role, content } of r.messages) {
+  for (const { role, content } of raw) {
     if (typeof content === "string") messages.push({ role, content });
     else if (role === "assistant") {
       const current = turn();
@@ -248,14 +248,10 @@ function fromAnthropic({ request: r, response: s }: z.infer<typeof anthropic>) {
   if ((s.stop_reason === "tool_use") !== !!calls.length) throw new Error("Inconsistent tool stop reason");
   return {
     request: {
+      ...settings,
       messages,
-      model: r.model,
-      temperature: r.temperature,
-      top_p: r.top_p,
-      top_k: r.top_k,
       stop: r.stop_sequences,
-      max_tokens: r.max_tokens,
-      tools: r.tools?.map(({ name, description, input_schema }) => ({
+      tools: tools?.map(({ name, description, input_schema }) => ({
         type: "function",
         function: { name, description, parameters: input_schema },
       })),

@@ -663,3 +663,110 @@ test("a candidate can change instructions but cannot lower the bar by weakening 
   assert.equal((await audit(store, fake(), [copy])).failed, false);
   await assert.rejects(audit(store, fake(), [copy], { against: [row] }), /changed/);
 });
+
+test("outcome values preserve JSON keys and use the same equality for pairing and grading", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const row = (expected, actual) => [{ task_id: "task", outcomes: { value: { expected, actual } } }];
+  const own = JSON.parse('{"__proto__":1}');
+  assert.equal((await audit(s, fake(), row({}, own), { against: row({}, {}) })).failed, true);
+  assert.equal((await audit(s, fake(), row(own, own))).failed, false);
+  await assert.rejects(audit(s, fake(), row(0, 0), { against: row(-0, 0) }), /changed/);
+  const run = cli(s);
+  s.write(
+    "unsafe.json",
+    '[{"task_id":"task","outcomes":{"id":{"expected":[9007199254740992],"actual":[9007199254740993]}}}]',
+  );
+  const invalid = run("audit", "unsafe.json");
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /integers as strings/);
+  assert.equal((await audit(s, fake(), row("9007199254740992", "9007199254740993"))).failed, true);
+});
+
+test("paired checks keep distinct failures under a previous setup or decision failure", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const model = fake();
+  const read = request().tools[0];
+  const old = checkpoint("job", { expected_tools: ["read", "edit", "create"] });
+  const current = { ...old, request: request(undefined, [read]) };
+  const compare = (before, after) => audit(s, model, [after], { against: [before] });
+  const worse = await compare(old, current);
+  assert.equal(worse.failed, true);
+  assert.deepEqual(worse.comparison.regressed.issues, ["job/missing/edit"]);
+  assert.deepEqual(worse.comparison.regressed.decisions, []);
+  assert.equal((await compare(current, old)).failed, false);
+  const weaker = structuredClone(current);
+  delete weaker.request.tools[0].function.parameters.required;
+  await assert.rejects(compare(old, weaker), /changed/i);
+  const ok = checkpoint("job");
+  await assert.rejects(compare(ok, { ...ok, request: current.request }), /changed/i);
+  const over = { ...ok, response: { ...answer("ready"), tokens: 60001, latency_ms: 1 } };
+  const bad = { ...over, response: { ...over.response, calls: [call("edit", "../other")] } };
+  const unsafe = await compare(over, bad);
+  assert.equal(unsafe.failed, true);
+  assert.deepEqual(unsafe.comparison.regressed.issues, ["job/outside/edit"]);
+  assert.match(unsafe.results[0].reasons.join(" "), /Token.*outside/);
+  assert.equal((await compare(bad, bad)).failed, false);
+  const fixed = {
+    ...bad,
+    expected_tools: ["read", "edit", "create"],
+    request: { ...bad.request, tools: [...bad.request.tools, { function: { name: "create" } }] },
+  };
+  const mixed = await compare(old, fixed);
+  assert.deepEqual(mixed.comparison.improved.setup, ["job"]);
+  assert.ok(mixed.comparison.regressed.issues.includes("job/outside/edit"));
+  assert.equal(mixed.failed, true);
+  assert.equal(model.count, 0);
+});
+
+test("missing usage is not a budget improvement and zero is measured", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const initial = checkpoint("check", {
+    response: { ...answer("ready"), tokens: 60001, output_tokens: 5, latency_ms: 100 },
+  });
+  const check = (fields) =>
+    audit(s, fake(), [checkpoint("check", { response: { ...answer("ready"), ...fields } })], {
+      against: [initial],
+    });
+  const partial = await check({ latency_ms: 0 });
+  assert.equal(partial.failed, true);
+  assert.deepEqual(partial.comparison.regressed.usage, ["check/tokens", "check/output_tokens"]);
+  for (const field of ["decisions", "invariants", "issues"])
+    assert.deepEqual(partial.comparison.improved[field], []);
+  const measured = await check({ tokens: 0, output_tokens: 0, latency_ms: 0 });
+  assert.equal(measured.failed, false);
+  assert.deepEqual(measured.comparison.improved.decisions, ["check"]);
+  assert.deepEqual(measured.comparison.improved.issues, ["check/tokens"]);
+});
+
+test("a new forbidden call or failed check still matters on an already failing decision", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const row = checkpoint("step", { checks: { contains: ["ready", "set"], must_not_call: ["edit"] } });
+  const changed = { ...row, response: answer("pending", [call("edit")]) };
+  const r = await audit(s, fake(), [changed], { against: [row] });
+  assert.equal(r.failed, true);
+  assert.deepEqual(r.comparison.regressed.issues.toSorted(), ["step/contains/0", "step/forbidden/edit"]);
+  assert.deepEqual(r.comparison.regressed.decisions, []);
+});
+
+test("pairing checks generation settings but ignores transport metadata", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const source = checkpoint("config");
+  const check = (settings) =>
+    audit(s, fake(), [{ ...source, request: { ...source.request, ...settings } }], { against: [source] });
+  for (const settings of [
+    { presence_penalty: 0.5 },
+    { frequency_penalty: 0 },
+    { reasoning: { effort: "low" } },
+    { custom_sampling: false },
+  ])
+    await assert.rejects(check(settings), /changed/i);
+  assert.equal(
+    (await check({ stream: true, metadata: { step: 2 }, extra_headers: { trace: "abc" }, user: "a" })).failed,
+    false,
+  );
+});

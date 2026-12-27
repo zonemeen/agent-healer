@@ -209,3 +209,16 @@ test("completed text only, never grade a partial or unsupported provider respons
   assert.equal(m.count, 0);
   assert.equal(store.cases().length, 0);
 });
+
+test("pairing retains provider settings even when absent from the common message format", async (t) => {
+  const s = workspace(t);
+  const [a, b] = exchange();
+  for (const [row, changed] of [
+    [a, { text: { verbosity: "high" } }],
+    [a, { reasoning: { effort: "high", summary: "auto" } }],
+    [b, { thinking: { type: "enabled", budget_tokens: 1500 } }],
+  ]) {
+    const current = { ...row, request: { ...row.request, ...changed } };
+    await assert.rejects(audit(s, fake(), [current], { against: [row] }), /changed/);
+  }
+});

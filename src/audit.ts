@@ -4,9 +4,9 @@ import { z } from "zod";
 import { checksSchema, decisionSchema, id, request, toolsOf, type Inference } from "./protocol.js";
 import { normalizeRecording } from "./recordings.js";
 import { textInput } from "./model.js";
-import { compileSchema, judge } from "./judge.js";
+import { checkRules, compileSchema, judge } from "./judge.js";
 import { buildCase, validateChecks } from "./cases.js";
-import { clean, scrub } from "./privacy.js";
+import { clean, scrub, transport } from "./privacy.js";
 import { digest, type Store } from "./store.js";
 
 // The caller's task verdict can span several agents and checkpoints.
@@ -27,21 +27,32 @@ const checkpoint = z.strictObject({
   task_passed: z.boolean().optional(),
 });
 
+// Validate without rebuilding JSON objects: even a key named "__proto__" is data.
+// Already-rounded IDs cannot be recovered after JSON.parse.
+function comparable(value: unknown): boolean {
+  if (typeof value === "number")
+    return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value));
+  if (Array.isArray(value)) return value.every(comparable);
+  if (value && typeof value === "object")
+    return Object.getPrototypeOf(value) === Object.prototype && Object.values(value).every(comparable);
+  return value === null || typeof value === "string" || typeof value === "boolean";
+}
+const outcomeValue = z.custom(comparable, "Expected JSON data. Supply large integers as strings.");
 // An independent observation can describe an entire run. Never make it a model instruction.
 const observation = z.strictObject({
   task_id: id,
   outcomes: z
-    .record(id, z.strictObject({ expected: z.json(), actual: z.json().optional() }))
+    .record(id, z.strictObject({ expected: outcomeValue, actual: outcomeValue.optional() }))
     .refine((items) => Object.keys(items).length > 0, "Expected at least one outcome"),
 });
 const records = z.array(z.preprocess(normalizeRecording, z.union([checkpoint, observation]))).min(1);
 type Verdicts = Map<string, boolean>;
-type Contract = { input: string; tools?: string };
+type Contract = { input: unknown; tools?: Map<string, string> };
 function totals(items: Verdicts) {
   return { passed: [...items.values()].filter(Boolean).length, total: items.size };
 }
 
-async function checkDecision(store: Store, model: Inference, row: z.infer<typeof checkpoint>) {
+function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Set<string>) {
   if (row.replay) {
     if (row.protocol) throw new Error("Provider recordings are audit-only");
     textInput(row.request, false);
@@ -59,15 +70,24 @@ async function checkDecision(store: Store, model: Inference, row: z.infer<typeof
   for (const tool of request.tools ?? [])
     if (tool.function.parameters) compileSchema(tool.function.parameters);
   // A missing or unexpected tool must be fixed by the host before grading the model.
-  const setupErrors = expected
-    ? [
-        ...expected.filter((t) => !actual.includes(t)).map((t) => "Missing tool: " + t),
-        ...actual.filter((t) => !expected.includes(t)).map((t) => "Unexpected tool: " + t),
-      ]
-    : [];
-  const { pass, stage, reasons } = setupErrors.length
-    ? { pass: false, stage: "setup", reasons: setupErrors }
-    : await judge(store, model, row, request, row.response);
+  const setup = new Map<string, string>();
+  if (expected) {
+    for (const name of expected)
+      if (!actual.includes(name)) setup.set("missing/" + name, "Missing tool: " + name);
+    for (const name of actual)
+      if (!expected.includes(name)) setup.set("unexpected/" + name, "Unexpected tool: " + name);
+  }
+  // A broken setup skips decision scoring. Still notice independent safety and budget violations.
+  const rules = checkRules(
+    store,
+    setup.size ? { checks: { must_not_call: checks.must_not_call } } : row,
+    request,
+    row.response,
+  );
+  for (const issue of [...setup.keys(), ...rules.issues]) issues.add(row.id + "/" + issue);
+  const { pass, stage, reasons } = setup.size
+    ? { pass: false, stage: "setup", reasons: [...setup.values()] }
+    : rules;
   return {
     id: row.id,
     agent_id: row.agent_id,
@@ -85,8 +105,9 @@ async function checkDecision(store: Store, model: Inference, row: z.infer<typeof
 
 // Keep the user input and grading conditions fixed. A candidate can change
 // instructions, tool descriptions and intermediate results.
-function decisionContract(row: z.infer<typeof checkpoint>, configured: boolean): Contract {
-  const r = row.request;
+function decisionContract(row: z.infer<typeof checkpoint>): Contract {
+  const { messages, tools, stream, stream_options, store, ...fields } = row.request;
+  const settings = Object.fromEntries(Object.entries(fields).filter(([key]) => !transport.has(key)));
   return {
     input: digest([
       row.agent_id,
@@ -95,28 +116,15 @@ function decisionContract(row: z.infer<typeof checkpoint>, configured: boolean):
       row.checks,
       row.replay,
       row.expected_tools?.toSorted(),
-      r.model,
-      r.reasoning_effort,
-      r.tool_choice,
-      r.response_format,
-      r.parallel_tool_calls,
-      r.temperature,
-      r.top_p,
-      r.top_k,
-      r.seed,
-      r.stop,
-      r.max_tokens,
-      r.max_completion_tokens,
-      r.messages.filter((m) => m.role === "user"),
+      row.expected_tools ? undefined : toolsOf(row.request).toSorted(),
+      settings,
+      messages.filter((m) => m.role === "user"),
     ]),
-    // If a tool is missing, report the setup failure instead of comparing schemas.
-    tools: configured
-      ? digest(Object.fromEntries((r.tools ?? []).map(({ function: f }) => [f.name, f.parameters ?? null])))
-      : undefined,
+    tools: new Map((tools ?? []).map(({ function: f }) => [f.name, digest([f.parameters, f.strict])])),
   };
 }
 
-async function grade(store: Store, model: Inference, input: unknown) {
+function grade(store: Store, input: unknown) {
   const rows = records.parse(input);
   const results = [];
   const contracts = new Map<string, Contract>();
@@ -128,13 +136,15 @@ async function grade(store: Store, model: Inference, input: unknown) {
   const setup: Verdicts = new Map();
   const invariants: Verdicts = new Map();
   const availability: Verdicts = new Map();
+  const usage: Verdicts = new Map();
+  const issues = new Set<string>();
   const byTask: Verdicts = new Map();
   for (const row of rows) {
     if ("outcomes" in row) {
       for (const [name, pair] of Object.entries(row.outcomes)) {
         const key = row.task_id + "/" + name;
         if (outcomes.has(key)) throw new Error("Duplicate outcome: " + key);
-        contracts.set(key, { input: digest(pair.expected) });
+        contracts.set(key, { input: pair.expected });
         const pass = isDeepStrictEqual(pair.actual, pair.expected);
         availability.set(key, pair.actual !== undefined);
         outcomes.set(key, pass);
@@ -150,10 +160,12 @@ async function grade(store: Store, model: Inference, input: unknown) {
         throw new Error("Conflicting task results for " + task);
       reported.set(task, row.task_passed);
     }
-    const result = await checkDecision(store, model, row);
+    const result = checkDecision(store, row, issues);
+    for (const metric of ["tokens", "output_tokens", "latency_ms"] as const)
+      usage.set(row.id + "/" + metric, row.response[metric] !== undefined);
     results.push(result);
     const { pass, stage } = result;
-    contracts.set(row.id, decisionContract(row, stage !== "setup"));
+    contracts.set(row.id, decisionContract(row));
     setup.set(row.id, stage !== "setup");
     if (stage !== "setup") {
       decisions.set(row.id, pass);
@@ -184,31 +196,59 @@ async function grade(store: Store, model: Inference, input: unknown) {
   // When both sources exist, a lost host check matters even if another
   // observation keeps the overall task red on both runs.
   const mixed = new Map([...reported].filter(([id]) => hasObservations.has(id)));
-  const scores = { tasks, decisions, outcomes, setup, invariants, availability, reported: mixed, anonymous };
-  return { rows, contracts, reported, results, scores, summary };
+  const scores = {
+    tasks,
+    decisions,
+    outcomes,
+    setup,
+    invariants,
+    availability,
+    usage,
+    reported: mixed,
+    anonymous,
+  };
+  return { rows, contracts, reported, results, scores, summary, issues };
 }
 
-type Run = Awaited<ReturnType<typeof grade>>;
+type Run = ReturnType<typeof grade>;
 function compare(before: Run, after: Run) {
   for (const key of new Set([...before.contracts.keys(), ...after.contracts.keys()])) {
     const a = before.contracts.get(key),
       b = after.contracts.get(key);
-    if (!a || !b || a.input !== b.input || (a.tools && b.tools && a.tools !== b.tools))
+    if (!a || !b || !isDeepStrictEqual(a.input, b.input))
       throw new Error("Unpaired input or changed check: " + key);
+    for (const [name, schema] of a.tools ?? [])
+      if (b.tools?.has(name) && b.tools.get(name) !== schema)
+        throw new Error("Tool schema changed: " + key + "/" + name);
   }
   if (
     !isDeepStrictEqual(new Set(before.reported.keys()), new Set(after.reported.keys())) ||
     !isDeepStrictEqual(new Set(before.scores.anonymous.keys()), new Set(after.scores.anonymous.keys()))
   )
     throw new Error("Reported task coverage changed");
-  const changes = (from: Verdicts, to: Verdicts) => [...from.keys()].filter((k) => !from.get(k) && to.get(k));
-  const diff = (from: Run, to: Run) =>
-    Object.fromEntries(
-      (Object.keys(from.scores) as (keyof Run["scores"])[]).map((key) => [
-        key,
-        changes(from.scores[key], to.scores[key]),
-      ]),
-    );
+  function diff(from: Run, to: Run) {
+    const issues = [];
+    const unmeasured = new Set<string>();
+    for (const key of from.issues) {
+      if (to.issues.has(key)) continue;
+      // Dropping the evidence for an overrun cannot count as fixing it.
+      if (to.scores.usage.get(key) === false) unmeasured.add(key.split("/")[0]);
+      else issues.push(key);
+    }
+    const changes = (key: keyof Run["scores"]) =>
+      [...from.scores[key].keys()].filter(
+        (id) =>
+          !from.scores[key].get(id) &&
+          to.scores[key].get(id) &&
+          (!(key === "invariants" || key === "decisions") || !unmeasured.has(id)),
+      );
+    return {
+      ...Object.fromEntries(
+        (Object.keys(from.scores) as (keyof Run["scores"])[]).map((key) => [key, changes(key)]),
+      ),
+      issues,
+    };
+  }
   return { baseline: before.summary, improved: diff(before, after), regressed: diff(after, before) };
 }
 
@@ -225,8 +265,8 @@ export async function audit(
 ) {
   if (against !== undefined && save !== undefined) throw new Error("Cannot save during comparison");
   if (holdout && !save) throw new Error("A holdout requires a checkpoint to save");
-  const current = await grade(store, model, input);
-  const comparison = against === undefined ? undefined : compare(await grade(store, model, against), current);
+  const current = grade(store, input);
+  const comparison = against === undefined ? undefined : compare(grade(store, against), current);
   const selected = current.rows.find((r) => "id" in r && r.id === save);
   if (save !== undefined && (!selected || !message?.trim()))
     throw new Error('Use --save CHECKPOINT_ID -m "reason" with an existing checkpoint');

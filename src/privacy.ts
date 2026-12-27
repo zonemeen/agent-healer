@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { getText, type Request } from "./protocol.js";
 
-const transport = new Set([
+export const transport = new Set([
   "user",
   "metadata",
   "extra_headers",

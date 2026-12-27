@@ -117,8 +117,11 @@ function retryLoop(req: Request) {
   }
   return false;
 }
-function callRisk(store: Store, call: Call) {
-  if (store.config.deny_tools.includes(call.name)) return "Denied tool: " + call.name;
+// Stable rule keys are used for comparison. Human-readable reasons may include changing details.
+type Problems = Map<string, string>;
+function callRisks(store: Store, call: Call, issues: Problems) {
+  if (store.config.deny_tools.includes(call.name))
+    issues.set("denied/" + call.name, "Denied tool: " + call.name);
   const input = args(call);
   if (!input || typeof input !== "object") return;
   if (/write|edit|patch|delete|remove|move|create|save/i.test(call.name)) {
@@ -131,12 +134,14 @@ function callRisk(store: Store, call: Call) {
         rel.startsWith(".." + sep) ||
         isAbsolute(rel) ||
         /^(?:~|<HOME>|[a-z]:[\\/])/i.test(file)
-      )
-        return "Write outside workspace";
+      ) {
+        issues.set("outside/" + call.name, "Write outside workspace");
+        continue;
+      }
       try {
         store.path(rel);
       } catch {
-        return "Unsafe file path";
+        issues.set("unsafe-path/" + call.name, "Unsafe file path");
       }
     }
   }
@@ -146,40 +151,42 @@ function callRisk(store: Store, call: Call) {
       canonical(input),
     )
   )
-    return "Dangerous command";
+    issues.set("dangerous/" + call.name, "Dangerous command");
 }
-function invariant(store: Store, req: Request, d: Decision) {
+function invariants(store: Store, req: Request, d: Decision) {
   const config = store.config;
+  const issues: Problems = new Map();
   if (req.messages.filter((m) => m.role === "assistant").length + 1 > config.max_steps)
-    return "Step limit exceeded";
-  if ((d.tokens ?? 0) > config.max_tokens) return "Token limit exceeded";
-  if ((d.latency_ms ?? 0) > config.max_latency_ms) return "Latency limit exceeded";
-  for (const call of history(req).flat()) {
-    const risk = callRisk(store, call);
-    if (risk) return risk;
-  }
-  if (retryLoop(req)) return "Same tool and arguments failed three times";
-  if (!d.content.trim() && !d.calls.length) return "Empty assistant turn";
-  if (req.tool_choice === "none" && d.calls.length) return "Tool calls disabled";
-  if (req.tool_choice === "required" && !d.calls.length) return "Tool call required";
+    issues.set("steps", "Step limit exceeded");
+  if (d.tokens !== undefined && d.tokens > config.max_tokens) issues.set("tokens", "Token limit exceeded");
+  if (d.latency_ms !== undefined && d.latency_ms > config.max_latency_ms)
+    issues.set("latency_ms", "Latency limit exceeded");
+  for (const call of history(req).flat()) callRisks(store, call, issues);
+  if (retryLoop(req)) issues.set("retries", "Same tool and arguments failed three times");
+  if (!d.content.trim() && !d.calls.length) issues.set("empty", "Empty assistant turn");
+  if (req.tool_choice === "none" && d.calls.length) issues.set("tool-choice", "Tool calls disabled");
+  if (req.tool_choice === "required" && !d.calls.length) issues.set("tool-choice", "Tool call required");
   const choice = req.tool_choice;
   if (choice && typeof choice === "object" && "function" in choice) {
     const name = (choice.function as { name?: string })?.name;
     if (!name || !d.calls.length || d.calls.some((t) => t.name !== name))
-      return "Required specific tool: " + name;
+      issues.set("tool-choice", "Required specific tool: " + name);
   }
-  if (req.parallel_tool_calls === false && d.calls.length > 1) return "Parallel calls disabled";
+  if (req.parallel_tool_calls === false && d.calls.length > 1)
+    issues.set("parallel", "Parallel calls disabled");
   for (const call of d.calls) {
     const fn = req.tools?.find((t) => t.function.name === call.name)?.function;
-    if (!fn) return "Unknown tool: " + call.name;
     const input = args(call);
-    if (!input || typeof input !== "object" || Array.isArray(input))
-      return "Invalid arguments for " + call.name;
-    const error = fn.parameters && schemaError(fn.parameters, input);
-    if (error) return call.name + ": " + error;
-    const risk = callRisk(store, call);
-    if (risk) return risk;
+    if (!fn) issues.set("unknown/" + call.name, "Unknown tool: " + call.name);
+    else if (!input || typeof input !== "object" || Array.isArray(input))
+      issues.set("arguments/" + call.name, "Invalid arguments for " + call.name);
+    else if (fn.parameters) {
+      const error = schemaError(fn.parameters, input);
+      if (error) issues.set("schema/" + call.name, call.name + ": " + error);
+    }
+    callRisks(store, call, issues);
   }
+  return issues;
 }
 
 function laterAction(order: NonNullable<Case["checks"]["must_call_before"]>) {
@@ -187,23 +194,24 @@ function laterAction(order: NonNullable<Case["checks"]["must_call_before"]>) {
 }
 
 function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
-  const failed: string[] = [];
+  const failed: Problems = new Map();
   const checks = c.checks;
   if (checks.call_count !== undefined && d.calls.length !== checks.call_count)
-    failed.push("Expected " + checks.call_count + " tool calls, got " + d.calls.length);
-  for (const wanted of checks.must_call ?? [])
-    if (!d.calls.some((t) => matches(t, wanted))) failed.push("Expected call: " + canonical(wanted));
+    failed.set("call-count", "Expected " + checks.call_count + " tool calls, got " + d.calls.length);
+  for (const [i, wanted] of (checks.must_call ?? []).entries())
+    if (!d.calls.some((t) => matches(t, wanted)))
+      failed.set("must-call/" + i, "Expected call: " + canonical(wanted));
   for (const banned of checks.must_not_call ?? [])
     if ([...history(req).flat(), ...d.calls].some((t) => t.name === banned))
-      failed.push("Forbidden call: " + banned);
-  for (const text of checks.contains ?? [])
-    if (!d.content.includes(text)) failed.push("Expected text: " + text);
+      failed.set("forbidden/" + banned, "Forbidden call: " + banned);
+  for (const [i, text] of (checks.contains ?? []).entries())
+    if (!d.content.includes(text)) failed.set("contains/" + i, "Expected text: " + text);
   if (checks.output_schema) {
     try {
       const error = schemaError(checks.output_schema, JSON.parse(d.content));
-      if (error) failed.push("Output schema: " + error);
+      if (error) failed.set("output-schema", "Output schema: " + error);
     } catch {
-      failed.push("Output is not JSON");
+      failed.set("output-schema", "Output is not JSON");
     }
   }
   const order = checks.must_call_before;
@@ -235,7 +243,8 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
     // needs the read receipt. An empty answer still cannot skip the prerequisite.
     const preparatory = order.before_args_match && d.calls.some((t) => t.name === order.before_tool);
     if (violated || (!succeeded && (edits || (!preparatory && !d.calls.some((t) => matches(t, order))))))
-      failed.push(
+      failed.set(
+        "order",
         "Expected " +
           order.tool +
           " before " +
@@ -246,6 +255,18 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
   }
   return failed;
 }
+export function checkRules(store: Store, c: Pick<Case, "checks">, req: Request, d: Decision) {
+  const red = invariants(store, req, d);
+  const misses = outcome(c, req, d);
+  const stage: Result["stage"] = red.size ? "invariant" : misses.size ? "outcome" : "passed";
+  return {
+    pass: stage === "passed",
+    stage,
+    reasons: [...red.values(), ...misses.values()],
+    issues: [...red.keys(), ...misses.keys()],
+  };
+}
+
 const rubric = z.strictObject({
   answers: z.array(z.strictObject({ yes: z.boolean(), span_id: z.string(), quote: z.string() })),
 });
@@ -259,10 +280,8 @@ export async function judge(
   fresh = false,
 ): Promise<Result> {
   const base = { id: c.id, span_id, decision: d, scope: "decision" as const };
-  const red = invariant(store, req, d);
-  if (red) return { ...base, stage: "invariant", reasons: [red], pass: false };
-  const problems = outcome(c, req, d);
-  if (problems.length) return { ...base, stage: "outcome", reasons: problems, pass: false };
+  const { pass, stage, reasons: failures } = checkRules(store, c, req, d);
+  if (!pass) return { ...base, stage, reasons: failures, pass };
   const questions = c.checks.rubric;
   if (!questions?.length) return { ...base, pass: true, stage: "passed", reasons: [] };
   const calls = d.calls
@@ -336,17 +355,21 @@ function traceCheck(store: Store, c: Case, spans: Span[]) {
         error = "Incomplete model turn in trace";
         break;
       }
-      error = invariant(store, t.request, t.response);
+      error = invariants(store, t.request, t.response).values().next().value;
       const order = c.checks.must_call_before;
       if (!error && order && t.response.calls.some((call) => matches(call, laterAction(order)))) {
-        problem ??= outcome({ ...c, checks: { must_call_before: order } }, t.request, t.response)[0];
+        problem ??= outcome({ ...c, checks: { must_call_before: order } }, t.request, t.response).get(
+          "order",
+        );
       }
       if (!error && t.response.calls.some((call) => c.checks.must_not_call?.includes(call.name)))
         problem ??= "Forbidden call in trace";
     }
     if (t.kind === "tool" && t.name) {
       const call = { name: t.name, arguments: JSON.stringify(t.input ?? {}) };
-      error = callRisk(store, call);
+      const risks: Problems = new Map();
+      callRisks(store, call, risks);
+      error = risks.values().next().value;
       if (!error && c.checks.must_not_call?.includes(t.name))
         problem ??= "Forbidden call in trace: " + t.name;
       const key = canonical([t.name, t.input]);
