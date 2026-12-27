@@ -1,4 +1,5 @@
 import { Ajv } from "ajv";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { isAbsolute, resolve, relative, sep } from "node:path";
@@ -66,7 +67,13 @@ function matches(
 }
 function schemaError(schema: object, data: unknown) {
   try {
-    const ajv = new Ajv({ strict: false, validateFormats: false });
+    const dialect = "$schema" in schema ? schema.$schema : undefined;
+    const Validator =
+      dialect === "https://json-schema.org/draft/2020-12/schema" ||
+      dialect === "https://json-schema.org/draft/2020-12/schema#"
+        ? Ajv2020
+        : Ajv;
+    const ajv = new Validator({ strict: false, validateFormats: false });
     if (!ajv.validate(schema, data)) return ajv.errorsText();
   } catch (error) {
     return (error as Error).message;

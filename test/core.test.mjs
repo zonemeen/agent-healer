@@ -259,3 +259,47 @@ test("a required call can combine text with exact typed argument checks", async 
   assert.ok(!(await result("false")).pass);
   assert.ok(!(await result(true)).pass);
 });
+
+test("MCP and LangChain tools using Draft 2020-12 accept valid input and reject invalid input", async (t) => {
+  const store = workspace(t);
+  const req = request("read the file", [tool("read_text_file")]);
+  const parameters = req.tools[0].function.parameters;
+  parameters.$schema = "https://json-schema.org/draft/2020-12/schema";
+  const c = fixture({ must_call: ["read_text_file"] }, req);
+  const correct = answer("", [call("read_text_file", "settings.ini")]);
+  assert.equal((await judge(store, fake(), c, req, correct)).pass, true);
+  const invalid = await judge(store, fake(), c, req, answer("", [call("read_text_file", 17)]));
+  assert.equal(invalid.stage, "invariant");
+  assert.match(invalid.reasons[0], /path must be string/);
+  parameters.$schema = "https://example.invalid/unsupported";
+  assert.equal((await judge(store, fake(), c, req, correct)).stage, "invariant");
+});
+
+test("Draft 2020-12 keywords are enforced in argument and output checks alongside legacy schemas", async (t) => {
+  const store = workspace(t);
+  const tuple = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    type: "array",
+    prefixItems: [{ const: "approved" }],
+    minItems: 1,
+    items: false,
+  };
+  const output = fixture({ output_schema: tuple });
+  for (const [value, pass] of [
+    [["approved"], true],
+    [["rejected"], false],
+    [["approved", "extra"], false],
+  ]) {
+    const d = answer(JSON.stringify(value));
+    assert.equal((await judge(store, fake(), output, output.request, d)).pass, pass);
+  }
+  const args = fixture({
+    must_call: [
+      { tool: "read", args_schema: { $schema: tuple.$schema, properties: { path: { const: "ok" } } } },
+    ],
+  });
+  for (const path of ["ok", "other"]) {
+    const result = await judge(store, fake(), args, args.request, answer("", [call("read", path)]));
+    assert.equal(result.pass, path === "ok");
+  }
+});
