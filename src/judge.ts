@@ -113,12 +113,13 @@ function isFailure(content: unknown): boolean {
 }
 function retryLoop(req: Request) {
   const past = new Map<string, { call: Call; turn: number }>();
-  for (const [turn, calls] of history(req).entries())
-    for (const call of calls) if (call.id) past.set(call.id, { call, turn });
   let last = "",
     lastTurn = -1,
     count = 0;
-  for (const m of req.messages) {
+  for (const [index, m] of req.messages.entries()) {
+    // Some hosts number calls from one again in each assistant turn.
+    if (m.role === "assistant" && Array.isArray(m.tool_calls))
+      for (const { id, function: call } of m.tool_calls) if (id && call) past.set(id, { call, turn: index });
     if (m.role !== "tool") continue;
     const entry = typeof m.tool_call_id === "string" && past.get(m.tool_call_id);
     if (!entry || !isFailure(m.content)) {

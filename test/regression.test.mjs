@@ -694,3 +694,17 @@ test("parallel tool calls in a single turn are not sequential retries", async (t
   for (const id of ids) req.messages.push({ role: "tool", tool_call_id: id, content: "failed" });
   assert.ok((await judge(s, fake(), fixture({ contains: ["ok"] }), req, answer())).pass);
 });
+
+test("a reused tool ID resolves to its own turn when checking failed retries", async (t) => {
+  const s = workspace(t);
+  const req = request();
+  for (let i = 0; i < 3; i++)
+    req.messages.push(
+      { role: "assistant", tool_calls: [{ id: "local-1", function: call() }] },
+      { role: "tool", tool_call_id: "local-1", content: "failed" },
+    );
+  const grade = () => judge(s, fake(), fixture({ contains: ["ok"] }), req, answer());
+  assert.match((await grade()).reasons.join(" "), /three times/);
+  req.messages.at(-4).tool_calls[0].function = call("read", "README");
+  assert.ok((await grade()).pass);
+});
