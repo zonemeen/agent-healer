@@ -35,7 +35,13 @@ function prettyDiff(change: Change) {
     change.after,
   );
 }
-type Attempt = { route: string; reason: string; trials: Result[]; regressions: string[]; error?: string };
+type Attempt = {
+  route: string;
+  reason: string;
+  trials: Result[];
+  regressions: string[];
+  error?: string;
+};
 export interface Report {
   status: "verified" | "rejected" | "harness" | "no-failure";
   target?: string;
@@ -64,7 +70,7 @@ tool: use an existing exact tool name and add one short description of its contr
 prompt: missing global instruction or rule. Write one short, conditional imperative. Do not conflict with legitimate cases.
 skill: only for specialized rules with reliable literal keywords. Use a distinctive keyword from the latest user message first, optionally followed by up to four synonyms as an array. Avoid sentence fragments and words shared with the opposite intent. State the condition in the rule.
 harness: architecture, loops, budget or tool implementation failures. Give a concrete engineering recommendation in reason and no rule.
-Use an empty string for unused tool or trigger. Give a short Chinese reason tied to the actual failure. Respect all historical checks. If a prior candidate failed, address its counterexamples. Do not alter general safety requirements.`;
+Use an empty string for unused tool or trigger. Give a short Chinese reason tied to the actual failure. Respect all historical checks. When variants are provided, the repair must also work with other wording for the same task. Avoid triggers specific to the example and respect differing output formats. If a prior candidate failed, address its counterexamples. Do not alter general safety requirements.`;
 
 // Only widen a slice that still matches its source. A curated YAML edit takes precedence.
 function restore(store: Store, c: Case): Case | undefined {
@@ -139,15 +145,36 @@ export async function heal(
   }
   report.protected = [...passing];
   const context = (c: Case) => ({ id: c.id, complaint: c.complaint, checks: c.checks });
+  // A task can have several inputs with the same contract. An existing miss on
+  // another wording must not let an example-specific fix pass as verified.
+  const task = target.source.task_id;
+  const contract = digest(target.checks);
+  const variants = task
+    ? others.filter(
+        (c) =>
+          c.agent_id === target.agent_id &&
+          c.source.task_id === task &&
+          digest(c.checks) === contract &&
+          report.remaining.includes(c.id),
+      )
+    : [];
+  const guards = others.filter((c) => !variants.includes(c));
+  budget.retry_minimum += 2 * variants.length;
+  budget.minimum += 2 * variants.length;
   const previous: unknown[] = [];
   const req = prepare(store, target.agent_id, target.request);
   for (let n = 0; n < 2; n++) {
-    requireCalls(model, retry_minimum + (target.checks.rubric?.length ? 3 : 0), "Candidate verification");
+    requireCalls(
+      model,
+      budget.retry_minimum + (target.checks.rubric?.length ? 3 : 0),
+      "Candidate verification",
+    );
     const input = {
       ...context(target),
       agent: target.agent_id,
       request: req,
       failure: failed,
+      ...(variants.length && { variants: variants.map(context) }),
       history: others.filter((c) => passing.has(c.id) && c.agent_id === target.agent_id).map(context),
       previous,
     };
@@ -172,12 +199,13 @@ export async function heal(
       continue;
     }
     // Three independent model invocations. Never let a passing judge cache satisfy pass^3.
-    attempt.trials = await batch([1, 2, 3], () => runCase(store, model, target, { patch, fresh: true }));
+    const trials = [target, ...variants].flatMap((c) => [c, c, c]);
+    attempt.trials = await batch(trials, (c) => runCase(store, model, c, { patch, fresh: true }));
     if (!attempt.trials.every((r) => r.pass)) {
       previous.push({ doctor, failed: attempt.trials.filter((r) => !r.pass) });
       continue;
     }
-    const checks = await batch(others, (c) => runCase(store, model, c, { patch, fresh: true }));
+    const checks = await batch(guards, (c) => runCase(store, model, c, { patch, fresh: true }));
     const regressions = checks.filter((r) => !r.pass && passing.has(r.id));
     attempt.regressions = regressions.map((r) => r.id);
     if (regressions.length) {
@@ -194,7 +222,7 @@ export async function heal(
     if (hash !== stateHash(store, store.cases()) || run !== store.get("active"))
       throw new Error("Inputs changed during validation. Run heal again.");
     report.status = "verified";
-    report.after = [attempt.trials[0], ...checks];
+    report.after = [...attempt.trials.filter((_, i) => i % 3 === 0), ...checks];
     report.remaining = checks.filter((r) => !r.pass).map((r) => r.id);
     report.diff = clean(prettyDiff(patch), store.root);
     const pending: Pending = { run, hash, target: target.id, doctor, change: patch, report };

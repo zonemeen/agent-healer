@@ -308,6 +308,29 @@ test("recorded task checks earlier edit order even when a later window omitted t
   assert.match(result.reasons[0], /before/i);
 });
 
+test("recorded ordering applies only to the intended write, including earlier parallel calls", async (t) => {
+  const s = workspace(t);
+  for (const path of ["plan.json", "outputs/report.csv"]) {
+    const req = request("report", [tool(), tool("edit"), tool("ask")]);
+    const copy = record(s, req, answer("", [call("edit", path), call("ask")]));
+    record(s, req, answer("", [call()]), { trace_id: copy.trace_id });
+    req.messages.push(
+      { role: "assistant", tool_calls: [{ id: "r", function: call() }] },
+      { role: "tool", tool_call_id: "r", content: "data" },
+    );
+    const last = record(s, req, answer("", [call("edit", "outputs/report.csv")]), {
+      trace_id: copy.trace_id,
+    });
+    const c = fixture(
+      { must_call_before: { tool: "read", before_tool: "edit", before_args_match: "outputs/" } },
+      req,
+    );
+    c.source = { trace_id: last.trace_id, span_id: last.span_id, step: 3 };
+    const result = await runCase(s, fake(), c, { recorded: true });
+    assert.equal(result.pass, path === "plan.json");
+  }
+});
+
 test("redaction preserves tool schemas and removes sensitive transport details from the judge", async (t) => {
   const { scrub } = await import("../dist/privacy.js");
   const s = workspace(t);

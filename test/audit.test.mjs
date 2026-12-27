@@ -1,0 +1,417 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { heal } from "../dist/heal.js";
+import { passedKey } from "../dist/store.js";
+import { prepare } from "../dist/assets.js";
+import { runCase } from "../dist/judge.js";
+import { answer, call, fake, plan, request, workspace } from "./helpers.mjs";
+
+const executable = fileURLToPath(new URL("../bin/healer", import.meta.url));
+
+function cli(store, path = "", extraEnv = {}) {
+  return (...args) => {
+    const result = spawnSync(
+      process.execPath,
+      ["--disable-warning=ExperimentalWarning", executable, ...args],
+      {
+        cwd: store.root,
+        encoding: "utf8",
+        env: { ...process.env, PATH: path, HEALER_ROOT: store.root, ...extraEnv },
+        timeout: 10000,
+      },
+    );
+    assert.ifError(result.error);
+    return result;
+  };
+}
+
+function checkpoint(id, fields = {}) {
+  return {
+    id,
+    agent_id: "narrail",
+    request: request(),
+    response: answer("ready"),
+    checks: { contains: ["ready"] },
+    ...fields,
+  };
+}
+
+const nativeRequest = (text = "Check the route.", effort = "high") => ({
+  model: "gpt-6.2-sol",
+  reasoning_effort: effort,
+  messages: request(text).messages,
+});
+
+function writeCheckpoints(store, rows) {
+  store.write("checkpoints.json", JSON.stringify(rows));
+  return "checkpoints.json";
+}
+
+function spans(store) {
+  return store.db.prepare("SELECT COUNT(*) AS count FROM spans").get().count;
+}
+
+function output(result, status) {
+  assert.equal(result.status, status, result.stderr || result.stdout);
+  return JSON.parse(result.stdout);
+}
+
+test("audit separates decision checks from declared task outcomes without persisting rows", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const ok = checkpoint("ok");
+  const path = writeCheckpoints(store, [ok]);
+  assert.equal(output(run("audit", path, "--json"), 0).stats.calls, 0);
+
+  writeCheckpoints(store, [
+    ok,
+    checkpoint("business-failure", { task_id: "route-11", task_passed: false }),
+    checkpoint("decision-failure", { response: answer("incomplete"), task_passed: true }),
+    checkpoint("invariant-failure", { response: answer("ready", [call("unknown")]) }),
+  ]);
+  const report = output(run("audit", path, "--json"), 1);
+  assert.equal(report.stats.calls, 0);
+  assert.equal(report.data[1].task_id, "route-11");
+  assert.match(run("audit", path).stdout, /^business-failure · decision PASS · reported task FAIL$/m);
+  assert.deepEqual(
+    report.data.map((r) => [r.id, r.pass, r.stage, r.task_passed]),
+    [
+      ["ok", true, "passed", undefined],
+      ["business-failure", true, "passed", false],
+      ["decision-failure", false, "outcome", true],
+      ["invariant-failure", false, "invariant", undefined],
+    ],
+  );
+  assert.deepEqual(store.cases(), []);
+  assert.equal(spans(store), 0);
+});
+
+test("audit distinguishes unavailable or overexposed tools from model decisions", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const missing = checkpoint("creator", {
+    expected_tools: ["write", "read", "edit"],
+    checks: { must_call: ["write"] },
+    task_id: "draft",
+    task_passed: false,
+  });
+  const path = writeCheckpoints(store, [
+    missing,
+    checkpoint("extra", { expected_tools: ["read"] }),
+    checkpoint("ok", { expected_tools: ["edit", "read"] }),
+    checkpoint("text", { request: request("Hello", []), expected_tools: [] }),
+    checkpoint("wrong", { expected_tools: ["edit", "read"], checks: { must_call: ["edit"] } }),
+  ]);
+  const report = output(run("audit", path, "--json"), 1);
+  assert.equal(report.stats.calls, 0);
+  assert.deepEqual(
+    report.data.map((r) => r.stage),
+    ["setup", "setup", "passed", "passed", "outcome"],
+  );
+  assert.deepEqual(report.data[0].reasons, ["Missing tool: write"]);
+  assert.deepEqual(report.data[1].reasons, ["Unexpected tool: edit"]);
+  const text = run("audit", path).stdout;
+  assert.match(text, /setup FAIL · decision skipped · reported task FAIL/);
+  assert.match(text, /2\/3 decision checks passed/);
+  assert.equal(run("audit", path, "--save", "creator", "-m", "fix writer").status, 2);
+  for (const row of [
+    { ...missing, expected_tools: ["write", "write"] },
+    { ...missing, checks: { must_call: ["typo"] } },
+    { ...missing, request: { ...request(), tools: [...request().tools, request().tools[0]] } },
+  ]) {
+    writeCheckpoints(store, [row]);
+    assert.equal(run("audit", path).status, 2);
+  }
+  assert.deepEqual(store.cases(), []);
+  assert.equal(spans(store), 0);
+});
+
+test("audit treats invalid input as an error before creating a case or recording", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const good = checkpoint("good");
+  for (const [rows, error] of [
+    [[good, good], /duplicate/i],
+    [
+      [
+        { ...good, task_id: "same", task_passed: true },
+        checkpoint("other", { task_id: "same", task_passed: false }),
+      ],
+      /conflicting/i,
+    ],
+    [[good, checkpoint("../escape")], /short name/i],
+    [[good, checkpoint("wrong-type", { task_passed: "false" })], /task_passed/i],
+    [[good, checkpoint("semantic", { checks: { rubric: ["Does the route make sense?"] } })], /rubric/i],
+    [[good, checkpoint("unknown-tool", { checks: { must_call: ["unknown"] } })], /unknown tool/i],
+    [
+      [good, checkpoint("contradiction", { checks: { must_call: ["read"], must_not_call: ["read"] } })],
+      /contradict/i,
+    ],
+    [
+      [good, checkpoint("async", { checks: { output_schema: { $async: true, type: "object" } } })],
+      /async schema/i,
+    ],
+    [[good, checkpoint("invalid-schema", { checks: { output_schema: { type: "objekt" } } })], /schema/i],
+  ]) {
+    const path = writeCheckpoints(store, rows);
+    for (const options of [[], ["--save", good.id, "-m", "Keep the decision"]]) {
+      const result = run("audit", path, ...options, "--json");
+      assert.equal(result.status, 2, result.stderr || result.stdout);
+      assert.match(result.stderr, error);
+    }
+  }
+  const path = writeCheckpoints(store, [good]);
+  assert.equal(run("audit", path, "--save", good.id).status, 2);
+  assert.equal(run("audit", path, "--save", "missing", "-m", "Keep decision").status, 2);
+  assert.deepEqual(store.cases(), []);
+  assert.equal(spans(store), 0);
+});
+
+test("audit saves only the selected redacted decision and recorded test reuses its checks", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const path = writeCheckpoints(store, [
+    checkpoint("discarded", { response: answer("ready not-selected-value") }),
+    checkpoint("keep", {
+      request: { ...request("reviewer@example.com " + store.root), metadata: { raw: "raw-metadata" } },
+      response: answer("ready sk-testfixture"),
+      task_passed: false,
+    }),
+  ]);
+  const reason = "Record reviewer@example.com";
+  assert.equal(output(run("audit", path, "--save", "keep", "-m", reason, "--json"), 1).stats.calls, 0);
+
+  const cases = store.cases();
+  assert.equal(cases.length, 1);
+  const [saved] = cases;
+  assert.equal(saved.id, "keep");
+  assert.equal(saved.complaint, "Record <EMAIL>");
+  assert.equal(spans(store), 1);
+  const span = store.span(saved.source.span_id);
+  assert.equal(span.trace_id, saved.source.trace_id);
+  assert.equal(span.response.content, "ready <TOKEN>");
+  const savedYaml = store.read(".eval/cases/keep.yaml");
+  for (const artifact of [savedYaml, JSON.stringify(span)]) {
+    assert.match(artifact, /<EMAIL> <WORKSPACE>/);
+    for (const value of [
+      "reviewer@example.com",
+      store.root,
+      "sk-testfixture",
+      "raw-metadata",
+      "not-selected-value",
+    ])
+      assert.ok(!artifact.includes(value), value);
+    assert.doesNotMatch(artifact, /task_passed/);
+  }
+
+  const recorded = output(run("test", "keep", "--recorded", "--json"), 0);
+  assert.equal(recorded.stats.calls, 0);
+  assert.equal(recorded.data[0].pass, true);
+  assert.equal(recorded.data[0].scope, "decision");
+  const duplicate = run("audit", path, "--save", "keep", "-m", "Replace the decision");
+  assert.equal(duplicate.status, 2, duplicate.stderr);
+  assert.match(duplicate.stderr, /already exists/i);
+  assert.equal(store.read(".eval/cases/keep.yaml"), savedYaml);
+  assert.equal(spans(store), 1);
+});
+
+test("a bound prompt is located before masking and all persisted copies stay private", (t) => {
+  const store = workspace(t);
+  store.write(".eval/config.yaml", "prompts:\n  narrail: prompt.md\n");
+  store.config = store.readConfig();
+  const original = "Read data under " + store.root + "/data.";
+  store.write("prompt.md", original);
+  const req = request();
+  req.messages[0].content = "Context: " + original;
+  const path = writeCheckpoints(store, [
+    checkpoint("bound", { request: req, response: { ...answer("ready"), tokens: 50, output_tokens: 10 } }),
+  ]);
+  const result = cli(store)("audit", path, "--save", "bound", "-m", "Use the current prompt");
+  assert.equal(result.status, 0, result.stderr);
+  const [saved] = store.cases();
+  const span = store.span(saved.source.span_id);
+  assert.equal(span.response.output_tokens, 10);
+  assert.ok(!JSON.stringify([saved, span]).includes(store.root));
+  store.write("prompt.md", "Read the latest data.");
+  const live = prepare(store, saved.agent_id, saved.request);
+  assert.equal(live.messages[0].content, "Context: Read the latest data.");
+});
+
+test("saving refuses redaction that would turn a failed assertion into a pass", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  // The second case remains a failure even after the recipient check silently drops out.
+  for (const contains of [["sales@example.org"], ["sales@example.org", "confirmed"]]) {
+    const path = writeCheckpoints(store, [
+      checkpoint("wrong-recipient", {
+        checks: { contains },
+        response: answer("support@example.org"),
+      }),
+    ]);
+    assert.equal(output(run("audit", path, "--json"), 1).data[0].pass, false);
+    const result = run("audit", path, "--save", "wrong-recipient", "-m", "Check recipient");
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /redaction changes the verdict/i);
+  }
+  assert.deepEqual(store.cases(), []);
+  assert.equal(spans(store), 0);
+});
+
+test("native audit accepts historical medium for grading, but persists only supported high replay inputs", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const row = (req, response) =>
+    checkpoint("text", { request: req, replay: "codex-text", ...(response ? { response } : {}) });
+  const past = row(nativeRequest("Historical case", "medium"));
+  const path = writeCheckpoints(store, [past]);
+  assert.equal(output(run("audit", path, "--json"), 0).stats.calls, 0);
+  const save = () => run("audit", path, "--save", "text", "-m", "Check native replay");
+  assert.equal(save().status, 2);
+  for (const req of [
+    { ...nativeRequest(), reasoning_effort: undefined },
+    { ...nativeRequest(), model: "other" },
+    { ...nativeRequest(), temperature: 0.5 },
+  ]) {
+    writeCheckpoints(store, [row(req)]);
+    const result = save();
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+  }
+  const req = nativeRequest();
+  const [system, user] = req.messages;
+  for (const invalid of [
+    row({ ...req, messages: [user, system] }),
+    row({ ...req, messages: [system, user, { role: "assistant", content: "Earlier answer" }] }),
+    row({ ...req, messages: [system, { ...user, content: [{ type: "text", text: user.content }] }] }),
+    row({ ...req, messages: [{ ...system, tool_calls: [] }, user] }),
+    row({ ...req, tools: request().tools }),
+    row({ ...req, tool_choice: "none" }),
+    row({ ...req, response_format: { type: "json_object" } }),
+    row(req, answer("ready", [call()])),
+  ]) {
+    writeCheckpoints(store, [invalid]);
+    const result = run("audit", path);
+    assert.equal(result.status, 2, result.stderr || result.stdout);
+  }
+  assert.deepEqual(store.cases(), []);
+  assert.equal(spans(store), 0);
+});
+
+test("native case replays plain text with high effort and fails closed on tool events or process failure", async (t) => {
+  const store = workspace(t);
+  const isolated = cli(store);
+  const path = writeCheckpoints(store, [
+    checkpoint("native", {
+      request: nativeRequest(),
+      replay: "codex-text",
+      response: answer("The route is pending."),
+    }),
+  ]);
+  const audited = output(isolated("audit", path, "--save", "native", "-m", "Check route", "--json"), 1);
+  assert.equal(store.cases()[0].replay, "codex-text");
+  const recorded = output(isolated("test", "native", "--recorded", "--json"), 1);
+  assert.equal(recorded.stats.calls, 0);
+  assert.equal(recorded.data[0].stage, audited.data[0].stage);
+  assert.deepEqual(recorded.data[0].reasons, audited.data[0].reasons);
+
+  const noText = fake({ decision: () => answer("ready") });
+  await assert.rejects(runCase(store, noText, store.cases()[0]), /native text replay unavailable/i);
+  assert.equal(noText.count, 0);
+
+  store.write(".eval/rules/narrail.md", "Check the route data.\n");
+  store.write(
+    "fake-bin/codex",
+    `#!${process.execPath}
+const fs = require("node:fs");
+const argv = process.argv.slice(2);
+const instructions = argv.find((item) => item.startsWith("model_instructions_file="));
+const system = fs.readFileSync(JSON.parse(instructions.split("=")[1]), "utf8");
+const stdin = fs.readFileSync(0, "utf8");
+fs.writeFileSync(process.env.FAKE_CODEX_LOG, JSON.stringify({ argv, system, stdin }));
+const emit = (event) => console.log(JSON.stringify(event));
+emit({ type: "item.completed", item: { type: "reasoning", text: "considered" } });
+emit({ type: "item.completed", item: { type: "agent_message", text: "The route is ready." } });
+emit({ type: "turn.completed", usage: { input_tokens: 5, output_tokens: 3 } });
+if (process.env.FAKE_CODEX_MODE === "tool")
+  setTimeout(() => emit({ type: "item.started", item: { type: "command_execution" } }), 30);
+if (process.env.FAKE_CODEX_MODE === "exit") process.exitCode = 7;
+`,
+  );
+  chmodSync(store.path("fake-bin/codex"), 0o700);
+  const run = (mode) =>
+    cli(store, store.path("fake-bin"), { FAKE_CODEX_LOG: store.path("codex.json"), FAKE_CODEX_MODE: mode })(
+      "test",
+      "native",
+      "--json",
+    );
+
+  const result = output(run("ok"), 0);
+  assert.equal(result.stats.calls, 1);
+  assert.equal(result.data[0].pass, true);
+  assert.equal(result.data[0].decision.content, "The route is ready.");
+  assert.deepEqual(result.data[0].decision.calls, []);
+  const command = JSON.parse(store.read("codex.json"));
+  assert.equal(command.argv[command.argv.indexOf("-m") + 1], "gpt-6.2-sol");
+  assert.ok(command.argv.includes('model_reasoning_effort="high"'));
+  assert.ok(!command.argv.includes("--output-schema"));
+  assert.equal(command.system, "Be accurate.\n\nCheck the route data.");
+  assert.equal(command.stdin, "Check the route.");
+
+  const toolEvent = run("tool");
+  assert.equal(toolEvent.status, 2, toolEvent.stderr || toolEvent.stdout);
+  assert.match(toolEvent.stderr, /tool event/i);
+  const failedExit = run("exit");
+  assert.equal(failedExit.status, 2, failedExit.stderr || failedExit.stdout);
+  assert.match(failedExit.stderr, /codex/i);
+});
+
+test("a repair must cover saved variations of the same task and contract, even when both failed", async (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const rows = ["first", "second", "other"].map((id) =>
+    checkpoint(id, {
+      task_id: id === "other" ? "unrelated" : "task",
+      task_passed: false,
+      request: request(id),
+      response: answer("wrong"),
+    }),
+  );
+  const file = writeCheckpoints(store, rows);
+  for (const { id } of rows)
+    output(run("audit", file, "--save", id, "-m", "Return the correct status", "--json"), 1);
+  // A past pass protects a case but cannot hide a current failure.
+  store.set(passedKey(store.cases().find((c) => c.id === "second")), true);
+  const model = fake({
+    doctor: ({ previous, variants }) => {
+      assert.deepEqual(
+        variants.map((c) => c.id),
+        ["second"],
+      );
+      if (previous.length) assert.equal(previous[0].failed[0].id, "second");
+      return plan("prompt", { rule: previous.length ? "Cover variants" : "Only first" });
+    },
+    decision: ({ messages: [system, user] }) =>
+      answer(
+        (user.content === "first" && system.content.includes("Only first")) ||
+          (user.content !== "other" && system.content.includes("Cover variants"))
+          ? "ready"
+          : "wrong",
+      ),
+  });
+  const report = await heal(store, model, "first", true);
+  assert.equal(report.status, "verified");
+  assert.equal(report.budget.minimum, 9);
+  assert.deepEqual(report.protected, ["second"]);
+  assert.equal(report.attempts[0].trials.length, 6);
+  assert.deepEqual(
+    report.attempts[0].trials.filter((r) => !r.pass).map((r) => r.id),
+    ["second", "second", "second"],
+  );
+  assert.equal(report.attempts[1].trials.filter((r) => r.pass).length, 6);
+  assert.equal(report.after.length, 3);
+  assert.deepEqual(report.attempts[0].regressions, []);
+  assert.deepEqual(report.remaining, ["other"]);
+  assert.match(report.diff, /Cover variants/);
+});

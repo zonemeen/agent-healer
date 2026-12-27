@@ -4,8 +4,44 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { listen, proxy } from "../dist/proxy.js";
 import { bindPrompt, evalAgent, evalTool, wrapOpenAI } from "../dist/sdk.js";
-import { Codex } from "../dist/model.js";
-import { answer, call, fake, request, workspace } from "./helpers.mjs";
+import { z } from "zod";
+import { Codex, decide } from "../dist/model.js";
+import { answer, call, fake, request, tool, workspace } from "./helpers.mjs";
+
+test("Codex serializes quoted file contents exactly once and preserves mixed tool signatures", async (t) => {
+  const store = workspace(t);
+  const model = new Codex(store.config);
+  const writer = tool("write");
+  writer.function.parameters.required.push("content");
+  writer.function.parameters.properties.content = { type: "string" };
+  const reader = tool("read");
+  reader.function.parameters.properties.limit = { type: "integer" };
+  const patch = { path: "drafts/test/SKILL.md", content: '中文示例\n{"count":3,"folder":"a\\\\b"}' };
+  const encoded = JSON.stringify({ path: "notes.txt", limit: 3 });
+  model.query = async (instruction, _, schema) => {
+    assert.match(instruction, /provided object schema/);
+    z.toJSONSchema(schema, { target: "draft-7" });
+    const write = (args) => ({ name: "write", arguments: args });
+    for (const bad of [{ path: "missing-content" }, { ...patch, extra: true }, JSON.stringify(patch)])
+      assert.throws(() => schema.parse(answer("", [write(bad)])));
+    const value = schema.parse(answer("", [write(patch), { name: "read", arguments: encoded }]));
+    return { value, tokens: 30, output_tokens: 10, latency_ms: 50 };
+  };
+  const result = await decide(model, request("Write the skill", [reader, writer]));
+  assert.deepEqual(JSON.parse(result.calls[0].arguments), patch);
+  assert.equal(result.calls[1].arguments, encoded);
+  assert.equal(result.tokens, 30);
+  model.query = async (instruction, _, schema) => {
+    assert.doesNotMatch(instruction, /provided object schema/);
+    return { value: schema.parse(answer("", [call()])), tokens: 5, latency_ms: 3 };
+  };
+  const dynamic = tool("tag");
+  dynamic.function.parameters.patternProperties = { "^label_": { type: "string" } };
+  const nullable = tool("reset");
+  nullable.function.parameters.properties.path.nullable = true;
+  for (const variable of [reader, dynamic, nullable])
+    assert.deepEqual((await decide(model, request("Read", [variable]))).calls, [call()]);
+});
 
 test("authenticated local chat endpoint serves tools, SSE and JSON; no recording duplicates", async (t) => {
   const store = workspace(t);

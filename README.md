@@ -97,12 +97,34 @@ healer trace last --json
 
 To route an instrumented agent through Codex while its SDK or extension handles recording and rules, use `healer proxy --no-record -- <command>`. The proxy handles text and function tools. It emits SSE chunks after the turn completes. Native Responses, Anthropic and multimodal requests are unsupported.
 
+For a function with a fixed set of required string fields, the Codex adapter accepts an argument object and serializes it once. This preserves nested quotes and newlines in generated files. Optional, dynamic or mixed fields keep the JSON string format. Recorded calls still use the Chat Completions format.
+
 One child process represents one task by default. For long-running services, start `healer proxy` by itself and supply `X-Healer-Trace-Id` per task. Use a returned `X-Healer-Span-Id` as `X-Healer-Parent-Span-Id` to link a later call in the same task.
+
+### Audit an existing runner
+
+A runner that already checks files, executed code or browser state can export [JSON checkpoints](examples/checkpoints.json) instead of routing traffic through a proxy. From this repository after `pnpm build`, try the synthetic packing example in a scratch directory.
+
+```sh
+repo="$PWD"
+cd "$(mktemp -d)"
+"$repo/bin/healer" audit "$repo/examples/checkpoints.json" --json
+"$repo/bin/healer" audit "$repo/examples/checkpoints.json" --save packing-1 -m "Return a numeric unit count"
+"$repo/bin/healer" test packing-1 --recorded
+```
+
+All three commands intentionally exit with `1`. The first answer gives the correct quantity as a string. The second passes the integer check but reports 28 units for three boxes of nine. The runner supplies `task_passed` for the whole task. Healer computes `pass` for each decision independently. Either failure yields `1`. Malformed input yields `2`. Count a shared `task_id` once.
+
+- If the runner controls which functions must be available, add a top-level `expected_tools` list to the checkpoint. For example, `["read", "write"]` requires exactly those tools, in either order. Tool references in the checks are validated against this list. A missing or extra tool yields `stage: "setup"` and exit code `1`. The decision is skipped. Fix the host configuration and record a new request before saving a case.
+- Supply unique checkpoint IDs, the original request and response, and deterministic checks written independently of the answer. The offline audit forbids model rubrics and makes zero model calls. It initializes the local workspace. Only `--save ID -m "reason"` stores a redacted case and its recording. Saving stops if redaction changes the verdict. Replace sensitive data with distinct synthetic values first and keep the source file private.
+- For plain Codex CLI generation use `replay: "codex-text"` with exactly the model, reasoning effort and two text messages shown in the example. Include the complete system instructions. Tools, media and response wrappers are unsupported in this mode. Other models and efforts can be audited offline. Native replay requires `gpt-6.2-sol` and `high`. Omit `replay` for ordinary chat requests.
+- Save each variation you want to protect. Failed cases sharing the same agent, task ID and identical checks each need three fresh passes during repair. Already passing cases remain regression checks. A verified decision still needs a full rerun in the original application before adoption.
 
 ## Command reference
 
 | Command | Behavior |
 | --- | --- |
+| `healer audit checkpoints.json` | Check existing decisions offline. Add `--save ID -m "reason"` to keep one case. |
 | `healer trace last --json` | Inspect a redacted trace. Replace `last` with a specific trace ID when several tasks share a workspace. |
 | `healer flag last -m "feedback"` | Create a case from feedback. Use `--step 2` or `--agent NAME` to resolve ambiguity. |
 | `healer test [case_id]` | Request a fresh decision for one case or the whole suite. Use `--recorded` to grade the original local recording. Semantic checks can still call the model. |
@@ -120,6 +142,8 @@ One child process represents one task by default. For long-running services, sta
 2. `heal` checks the original input without a patch. If a shortened case passes, it can restore redacted context from the matching local trace and try again. If the failure cannot be reproduced, the pending patch is cleared.
 3. Healer tries up to two changes to a prompt, tool description or keyword-triggered skill. For a runtime problem it can recommend a code change for a developer. Each proposed patch must pass three fresh target trials and a replay of all previously passing cases. `verified` can coexist with older failures, which `heal --json` lists under `remaining`.
 
+If a tool writes both plans and deliverables, narrow the second action in YAML. With `must_call_before: {tool: read, before_tool: patch, before_args_match: "Add File: outputs/"}`, the agent may save a plan first. Adding an output file still requires a successful read. The match is a literal substring of serialized arguments. The host still enforces file permissions.
+
 Use explicit checks such as `--must-call read --args VERSION --before edit`, `--forbid write`, `--contains TEXT` or repeated `--rubric QUESTION`. A prerequisite needs a successful tool result before the later action. Parallel requests alone cannot establish order. Review any `args_match` substring fallback in the YAML. Use `args` for typed fields, `args_schema` for tool arguments and `output_schema` for JSON replies.
 
 ## Data and model usage
@@ -127,7 +151,7 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 - **Local files.** `.eval/config.yaml` sets budgets, denied tools and prompt mappings. Review `.eval/cases/`, `.eval/tool-overrides.yaml`, `.eval/rules/` and `.eval/skills/` before sharing them. Keep `.eval/local.db` and its SQLite sidecar files private. They can contain original requests, responses and patch evidence.
 - **Prompt changes.** Use `bindPrompt("orders", "system.md")` or `bind_prompt("orders", "system.md")` to bind a workspace `.md` or `.txt` file. Symlinks are rejected. Standalone rules, tool descriptions and [skills](examples/skills/pi/rule-a48ba4a30e/SKILL.md) need an active proxy, wrapper or extension to load them. Skill triggers match one to five literal phrases in the latest user message, ignoring case.
 - **Live requests.** Healer uses `codex exec` with your ChatGPT login. Messages, prior tool results, tool definitions and relevant diagnostic evidence can leave the machine. Healer attempts to mask common secrets, personal details and local paths, but redaction can miss values or change behavior. Use test data and limited permissions. A real agent can execute tools and change state.
-- **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases, a successful first repair needs at least `2N + 3` live calls or `N + 4` with a recorded baseline. Context restoration, semantic grading and retries can cost more.
+- **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases, a successful first repair needs at least `2N + 3` live calls or `N + 4` with a recorded baseline. Each additional failing variation of the target costs two more calls per attempt. Context restoration, semantic grading and retries can cost more.
 
 ## What we tested
 

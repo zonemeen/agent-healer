@@ -175,14 +175,13 @@ function refineArgs(checks: Checks, req: Request) {
   delete wanted.args_match;
 }
 
-function validate(c: Case) {
-  const checks = c.checks;
+export function validateChecks(checks: Checks, available: string[], step: number) {
   const required = checks.must_call?.map((t) => (typeof t === "string" ? t : t.tool)) ?? [];
   if (checks.must_call_before)
     required.push(checks.must_call_before.tool, checks.must_call_before.before_tool);
   for (const name of [...required, ...(checks.must_not_call ?? [])]) {
-    if (!toolsOf(c.request).includes(name))
-      throw new Error("Unknown tool at step " + c.source.step + ": " + name + ". Check --step.");
+    if (!available.includes(name))
+      throw new Error("Unknown tool at step " + step + ": " + name + ". Check --step.");
   }
   if (required.some((n) => checks.must_not_call?.includes(n))) throw new Error("Contradictory checks");
 }
@@ -224,21 +223,27 @@ export async function flag(
   const turn = turns.find((t) => t.step === step);
   if (!turn)
     throw new Error("Step unavailable. Choose a complete step from " + turns.map((t) => t.step).join(", "));
-  const req = structuredClone(turn.base_request ?? turn.request);
-  markPrompt(store, turn.agent_id, req);
+  const req = turn.base_request ?? turn.request;
   const checks = scrub(compiled.checks, store.root);
   refineArgs(checks, req);
+  const c = buildCase(store, turn, complaint, checks, options.id);
+  store.saveCase(c);
+  return c;
+}
+export function buildCase(store: Store, turn: Turn, complaint: string, checks: Checks, caseId?: string) {
+  const req = structuredClone(turn.base_request ?? turn.request);
+  markPrompt(store, turn.agent_id, req);
   const group = cluster(checks);
   const existing = store.cases().filter((c) => c.tier === "smoke");
   const c: Case = {
     version: 1,
-    id: options.id ?? "case-" + digest([turn.span_id, complaint]).slice(0, 10),
+    id: caseId ?? "case-" + digest([turn.span_id, complaint]).slice(0, 10),
     agent_id: turn.agent_id,
     complaint,
     source: {
       trace_id: turn.trace_id,
       span_id: turn.span_id,
-      step,
+      step: turn.step,
       ...(turn.commit ? { commit: turn.commit } : {}),
     },
     tier: existing.length < 15 && existing.filter((e) => e.cluster === group).length < 2 ? "smoke" : "full",
@@ -246,8 +251,7 @@ export async function flag(
     request: slice(req, store.root),
     checks,
   };
-  validate(c);
-  store.saveCase(c);
+  validateChecks(c.checks, toolsOf(c.request), c.source.step);
   return c;
 }
 export async function calibrate(
@@ -280,7 +284,7 @@ export async function calibrate(
   if (digest(c.checks) === digest(checks))
     throw new Error("No change to checks. Give a specific correction.");
   const next = { ...c, complaint, checks, cluster: cluster(checks) };
-  validate(next);
+  validateChecks(next.checks, toolsOf(next.request), next.source.step);
   const changed = await runCase(store, model, next, { recorded: true });
   if (changed.pass === verdict.pass)
     throw new Error("The correction did not flip the original verdict. Case unchanged.");

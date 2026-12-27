@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { audit } from "./audit.js";
 import { parseArgs } from "node:util";
 import { Store, passedKey } from "./store.js";
 import { id, type Result } from "./protocol.js";
@@ -13,6 +15,7 @@ const help = `Agent Healer 0.1.1  ·  Codex gpt-6.2-sol / high
 healer init
 healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
 healer trace [last|trace_id]
+healer audit <checkpoints.json> [--save CHECKPOINT_ID -m "reason"]
 healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME]
 healer test [case_id] [--recorded] [--smoke] [--repeat N]
 healer heal [case_id] [--recorded]
@@ -33,7 +36,7 @@ function positive(value: string | undefined, fallback?: number) {
     throw new Error("Expected a positive integer");
   return Number(value);
 }
-function status(results: Result[]) {
+function status(results: { pass: boolean }[]) {
   return results.filter((r) => r.pass).length + "/" + results.length;
 }
 function resultLine(r: Result) {
@@ -61,6 +64,7 @@ export async function main(argv: string[]) {
       json: { type: "boolean" },
       smoke: { type: "boolean" },
       recorded: { type: "boolean" },
+      save: { type: "string" },
       flip: { type: "boolean" },
       "no-record": { type: "boolean" },
       "max-calls": { type: "string" },
@@ -84,11 +88,12 @@ export async function main(argv: string[]) {
   }
   if (
     extra.length ||
+    (o.save !== undefined && action !== "audit") ||
     (command.length && action !== "proxy") ||
     (ref && ["init", "apply", "proxy"].includes(action))
   )
     throw new Error("Unexpected argument. Use healer --help.");
-  if (!["init", "proxy", "trace", "flag", "test", "heal", "apply", "calibrate"].includes(action))
+  if (!["init", "proxy", "trace", "audit", "flag", "test", "heal", "apply", "calibrate"].includes(action))
     throw new Error("Unknown command. Use healer --help.");
   const store = new Store();
   const model = new Codex(store.config, positive(o["max-calls"], store.config.max_calls));
@@ -136,6 +141,43 @@ export async function main(argv: string[]) {
         positive(o.port, 0),
         !o["no-record"],
       );
+    }
+    if (action === "audit") {
+      if (!ref) throw new Error("Use healer audit <checkpoints.json>");
+      const { results, tasks } = await audit(
+        store,
+        model,
+        JSON.parse(readFileSync(ref, "utf8")),
+        o.save,
+        o.message,
+      );
+      const failed = results.filter((r) => !r.pass || r.task_passed === false);
+      const graded = results.filter((r) => r.stage !== "setup");
+      print(results, [
+        ...failed.map(
+          (r) =>
+            r.id +
+            (r.stage === "setup"
+              ? " · setup FAIL · decision skipped"
+              : r.pass
+                ? " · decision PASS"
+                : " · decision FAIL") +
+            " · reported task " +
+            (r.task_passed === undefined ? "unknown" : r.task_passed ? "PASS" : "FAIL") +
+            (r.reasons.length ? " · " + r.reasons.join(" · ") : ""),
+        ),
+        status(graded) + " decision checks passed",
+        ...(tasks.size
+          ? [
+              Array.from(tasks.values()).filter(Boolean).length +
+                "/" +
+                tasks.size +
+                " named tasks passed (reported by caller)",
+            ]
+          : []),
+        ...(o.save ? ["Saved .eval/cases/" + o.save + ".yaml"] : []),
+      ]);
+      return failed.length ? 1 : 0;
     }
     if (action === "trace") {
       const spans = store.trace(ref);
@@ -233,6 +275,7 @@ export async function main(argv: string[]) {
         lines.push("[" + a.route + "] " + a.reason);
         if (a.error) lines.push(a.error);
         if (a.trials.length) lines.push("pass^3 " + status(a.trials));
+        for (const trial of a.trials) if (!trial.pass) lines.push(resultLine(trial));
         if (a.regressions.length) lines.push("Regressions: " + a.regressions.join(", "));
       }
       if (report.diff && report.after) {

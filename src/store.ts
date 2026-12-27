@@ -25,7 +25,8 @@ export function canonical(value: unknown): string {
 }
 export const digest = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
 export const yaml = (value: unknown) => stringify(value, { lineWidth: 100, aliasDuplicateObjects: false });
-export const passedKey = (c: Case) => "passed:" + digest([c.id, c.agent_id, c.request, c.checks]);
+export const passedKey = (c: Case) =>
+  "passed:" + digest([c.id, c.agent_id, c.request, c.checks, ...(c.replay ? [c.replay] : [])]);
 export const defaults = configSchema.parse({});
 export function safePath(root: string, file: string) {
   if (!file || isAbsolute(file)) throw new Error("Expected a workspace-relative file");

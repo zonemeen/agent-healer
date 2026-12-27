@@ -65,16 +65,22 @@ function matches(
     })
   );
 }
+export function compileSchema(schema: object) {
+  const dialect = "$schema" in schema ? schema.$schema : undefined;
+  const Validator =
+    dialect === "https://json-schema.org/draft/2020-12/schema" ||
+    dialect === "https://json-schema.org/draft/2020-12/schema#"
+      ? Ajv2020
+      : Ajv;
+  const ajv = new Validator({ strict: false, validateFormats: false });
+  const validate = ajv.compile(schema);
+  if ("$async" in validate && validate.$async) throw new Error("Async schemas are unsupported");
+  return { ajv, validate };
+}
 function schemaError(schema: object, data: unknown) {
   try {
-    const dialect = "$schema" in schema ? schema.$schema : undefined;
-    const Validator =
-      dialect === "https://json-schema.org/draft/2020-12/schema" ||
-      dialect === "https://json-schema.org/draft/2020-12/schema#"
-        ? Ajv2020
-        : Ajv;
-    const ajv = new Validator({ strict: false, validateFormats: false });
-    if (!ajv.validate(schema, data)) return ajv.errorsText();
+    const { ajv, validate } = compileSchema(schema);
+    if (!validate(data)) return ajv.errorsText(validate.errors);
   } catch (error) {
     return (error as Error).message;
   }
@@ -176,7 +182,11 @@ function invariant(store: Store, req: Request, d: Decision) {
   }
 }
 
-function outcome(c: Case, req: Request, d: Decision) {
+function laterAction(order: NonNullable<Case["checks"]["must_call_before"]>) {
+  return { tool: order.before_tool, args_match: order.before_args_match };
+}
+
+function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
   const failed: string[] = [];
   const checks = c.checks;
   if (checks.call_count !== undefined && d.calls.length !== checks.call_count)
@@ -199,13 +209,14 @@ function outcome(c: Case, req: Request, d: Decision) {
   const order = checks.must_call_before;
   if (order) {
     // A request to read is enough for the next decision; editing needs a successful prior result.
+    const later = laterAction(order);
     const pending = new Set<string>();
     let succeeded = false,
       violated = false;
     for (const m of req.messages) {
       if (m.role === "assistant" && Array.isArray(m.tool_calls)) {
         for (const t of m.tool_calls) {
-          if (t.function?.name === order.before_tool && !succeeded) violated = true;
+          if (t.function && matches(t.function, later) && !succeeded) violated = true;
           if (t.id && t.function && matches(t.function, order)) pending.add(t.id);
         }
       }
@@ -219,13 +230,17 @@ function outcome(c: Case, req: Request, d: Decision) {
       )
         succeeded = true;
     }
-    const edits = d.calls.some((t) => t.name === order.before_tool);
-    if (violated || (!succeeded && (edits || !d.calls.some((t) => matches(t, order)))))
+    const edits = d.calls.some((t) => matches(t, later));
+    // A plan and a deliverable can use the same writer. Only the scoped write
+    // needs the read receipt. An empty answer still cannot skip the prerequisite.
+    const preparatory = order.before_args_match && d.calls.some((t) => t.name === order.before_tool);
+    if (violated || (!succeeded && (edits || (!preparatory && !d.calls.some((t) => matches(t, order))))))
       failed.push(
         "Expected " +
           order.tool +
           " before " +
           order.before_tool +
+          (order.before_args_match ? " matching " + order.before_args_match : "") +
           (order.args_match ? " (" + order.args_match + ")" : ""),
       );
   }
@@ -237,7 +252,7 @@ const rubric = z.strictObject({
 export async function judge(
   store: Store,
   model: Inference,
-  c: Case,
+  c: Pick<Case, "id" | "checks">,
   req: Request,
   d: Decision,
   span_id: string = randomUUID(),
@@ -325,7 +340,7 @@ function traceCheck(store: Store, c: Case, spans: Span[]) {
       }
       error = invariant(store, t.request, t.response);
       const order = c.checks.must_call_before;
-      if (!error && order && t.response.calls.some((call) => call.name === order.before_tool)) {
+      if (!error && order && t.response.calls.some((call) => matches(call, laterAction(order)))) {
         problem ??= outcome({ ...c, checks: { must_call_before: order } }, t.request, t.response)[0];
       }
       if (!error && t.response.calls.some((call) => c.checks.must_not_call?.includes(call.name)))
@@ -381,5 +396,5 @@ export async function runCase(
     };
   }
   const req = scrub(prepare(store, c.agent_id, c.request, options.patch), store.root);
-  return judge(store, model, c, req, await decide(model, req), undefined, options.fresh);
+  return judge(store, model, c, req, await decide(model, req, c.replay), undefined, options.fresh);
 }

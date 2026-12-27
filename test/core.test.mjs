@@ -149,6 +149,34 @@ test("read and edit in one parallel group is not read-before-edit", async (t) =>
   assert.equal((await judge(store, model, c, c.request, answer("", [edit]))).pass, true);
 });
 
+test("a plan can precede a read but a deliverable requires a successful prior read", async (t) => {
+  const store = workspace(t);
+  const q = request("Reconcile the uploads", [tool(), tool("patch", "patchText")]);
+  const rule = { tool: "read", before_tool: "patch", before_args_match: "Add File: outputs/" };
+  const c = fixture({ must_call_before: rule }, q);
+  const patch = (file) => call("patch", "*** Add File: " + file, "patchText");
+  const plan = patch("plan.json"),
+    file = patch("outputs/report.csv"),
+    read = call();
+  const grade = async (...calls) => (await judge(store, fake(), c, q, answer("ok", calls))).pass;
+  assert.equal(await grade(plan), true);
+  assert.equal(await grade(), false);
+  assert.equal(await grade(file), false);
+  assert.equal(await grade(plan, file), false);
+  assert.equal(await grade(read, file), false);
+  q.messages.push(
+    { role: "assistant", tool_calls: [{ function: plan, id: "plan" }] },
+    { role: "tool", tool_call_id: "plan", content: "ok" },
+    { role: "assistant", tool_calls: [{ function: read, id: "read" }] },
+    { role: "tool", tool_call_id: "read", content: "failed" },
+  );
+  assert.equal(await grade(file), false);
+  q.messages.at(-1).content = "rows";
+  assert.equal(await grade(file), true);
+  q.messages.at(-4).tool_calls[0].function = file;
+  assert.equal(await grade(file), false);
+});
+
 test("outcome checks run before rubrics and validate structured results", async (t) => {
   const store = workspace(t),
     model = fake();

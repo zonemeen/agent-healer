@@ -74,7 +74,9 @@ export const checksSchema = z
     call_count: z.int().nonnegative().optional(),
     must_call: z.array(z.union([z.string().min(1), toolCheck])).optional(),
     must_not_call: z.array(z.string().min(1)).optional(),
-    must_call_before: toolCheck.extend({ before_tool: z.string().min(1) }).optional(),
+    must_call_before: toolCheck
+      .extend({ before_tool: z.string().min(1), before_args_match: z.string().min(1).optional() })
+      .optional(),
     contains: z.array(z.string().min(1)).optional(),
     output_schema: record.optional(),
     rubric: z.array(z.string().min(1)).max(5).optional(),
@@ -89,7 +91,9 @@ export const caseSchema = z.strictObject({
   id,
   agent_id: id,
   complaint: z.string().min(1),
+  replay: z.literal("codex-text").optional(),
   source: z.strictObject({
+    task_id: id.optional(),
     trace_id: z.string(),
     span_id: z.string(),
     step: z.int().positive(),
@@ -117,6 +121,7 @@ export interface Result {
 export interface Inference {
   readonly limit?: number;
   readonly calls?: number;
+  text?(system: string, prompt: string): Promise<Decision>;
   query<T>(
     instruction: string,
     data: unknown,

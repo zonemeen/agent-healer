@@ -1,0 +1,76 @@
+[
+  {
+    "id": "packing-1",
+    "agent_id": "dispatch",
+    "task_id": "packing",
+    "task_passed": false,
+    "replay": "codex-text",
+    "request": {
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Calculate the total. Return JSON with one numeric field named units. Use only the supplied text."
+        },
+        {
+          "role": "user",
+          "content": "A shipment contains 6 boxes of 4 units each."
+        }
+      ]
+    },
+    "response": {
+      "content": "{\"units\":\"24\"}",
+      "calls": []
+    },
+    "checks": {
+      "output_schema": {
+        "type": "object",
+        "required": ["units"],
+        "properties": {
+          "units": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "id": "packing-2",
+    "agent_id": "dispatch",
+    "task_id": "packing",
+    "task_passed": false,
+    "replay": "codex-text",
+    "request": {
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Calculate the total. Return JSON with one numeric field named units. Use only the supplied text."
+        },
+        {
+          "role": "user",
+          "content": "Pack 9 units per box, 3 boxes in total."
+        }
+      ]
+    },
+    "response": {
+      "content": "{\"units\":28}",
+      "calls": []
+    },
+    "checks": {
+      "output_schema": {
+        "type": "object",
+        "required": ["units"],
+        "properties": {
+          "units": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+]

@@ -97,12 +97,34 @@ healer trace last --json
 
 如果希望 SDK 或扩展负责录制和加载规则，同时由 Codex 推理，可用 `healer proxy --no-record -- <command>`。代理支持文本和函数工具，整步生成后再按 SSE 分块返回。目前不支持原生 Responses、Anthropic 协议和多模态输入。
 
+如果函数只有固定的必填字符串字段，Codex 适配器会先接收参数对象，再统一编码一次，保留文档中的引号与换行。带可选字段、动态字段或混合类型的工具仍使用 JSON 字符串。录制文件继续沿用 Chat Completions 格式。
+
 默认一个子进程对应一个任务。长驻服务可单独启动 `healer proxy`，用 `X-Healer-Trace-Id` 区分任务。将上一步返回的 `X-Healer-Span-Id` 作为下一步的 `X-Healer-Parent-Span-Id`，就能关联同一任务内的前后步骤。
+
+### 接入已有评测程序
+
+如果项目已经能核对交付文件、执行结果或浏览器状态，可以直接导出 [JSON 检查点](examples/checkpoints.json)。在仓库根目录执行 `pnpm build` 后，用一个临时目录试跑合成的装箱示例。
+
+```sh
+repo="$PWD"
+cd "$(mktemp -d)"
+"$repo/bin/healer" audit "$repo/examples/checkpoints.json" --json
+"$repo/bin/healer" audit "$repo/examples/checkpoints.json" --save packing-1 -m "件数必须是数字"
+"$repo/bin/healer" test packing-1 --recorded
+```
+
+三条命令都应返回退出码 `1`。第一条回答算对了件数，但写成了字符串。第二条回答符合整数要求，却把每箱 9 件、共 3 箱算成了 28 件。原项目提供整项任务的 `task_passed`，Healer 独立判断每一步的 `pass`。任一失败返回 `1`，输入错误返回 `2`。相同 `task_id` 只算一项任务。
+
+- 若运行器规定可用工具，在检查点顶层添加 `expected_tools`。例如 `["read", "write"]` 要求恰好这两项，顺序不限。检查条件中的工具名也按这份清单校验。工具缺失或多出时返回 `stage: "setup"` 和退出码 `1`，跳过该条决策评分。先修正宿主配置并重新录制，再保存用例。
+- 每个检查点使用唯一 ID，附带原始请求、回答和独立于回答制定的检查条件。离线审查不使用语义裁判，也不调用模型。它会初始化本地工作区，只有指定 `--save ID -m "原因"` 才会保存该条脱敏用例及录制。若脱敏改变判定，保存会中止。请先用彼此可区分的合成数据替换敏感内容，并妥善保管原文件。
+- 对原生 Codex CLI 文本生成，按示例设置 `replay: "codex-text"`。请求中只包含模型、推理强度、完整系统指令和用户输入两段文本。该模式不接受工具、多媒体或额外回复格式。其他模型和强度可以离线审查，原生实时复测只接受 `gpt-6.2-sol` 和 `high`。普通聊天请求可省略 `replay`。
+- 逐条保存希望覆盖的不同问法。同一 Agent、同一任务 ID、检查条件相同且原本未通过的用例，在修复时每条都要独立跑过 3 次。已经通过的用例继续防回退。采纳改动前仍需回原项目重跑完整业务流程。
 
 ## 常用命令
 
 | 命令 | 用途 |
 | --- | --- |
+| `healer audit checkpoints.json` | 离线复核已有决策。加 `--save ID -m "原因"` 保存指定用例。 |
 | `healer trace last --json` | 查看脱敏轨迹。多任务共用工作区时，可把 `last` 换成具体的轨迹 ID。 |
 | `healer flag last -m "反馈"` | 根据反馈生成用例。有歧义时，用 `--step 2` 或 `--agent NAME` 指定范围。 |
 | `healer test [case_id]` | 请求单条或全套用例的新决策。`--recorded` 复核本机原始录制，语义判分仍可能调用模型。 |
@@ -120,6 +142,8 @@ healer trace last --json
 2. `heal` 先在没有补丁的情况下复现失败。若精简输入已经能通过，可从匹配的本地轨迹恢复脱敏前文再试。仍无法复现就清空待应用补丁。
 3. Healer 最多尝试两轮，候选修改可以是提示词、工具说明或由关键词触发的 Skill。遇到运行时问题会给出代码修改建议。补丁必须连续通过三次独立目标试跑，并在回放中保持历史通过项不退化。状态为 `verified` 时仍可能存在其他旧失败，可查看 `heal --json` 的 `remaining` 字段。
 
+同一个工具既写计划又写成品时，可以在 YAML 里限定后一个动作。例如 `must_call_before: {tool: read, before_tool: patch, before_args_match: "Add File: outputs/"}` 允许先写计划，新增成品文件前仍须读取成功。这里匹配序列化参数中的字面子串，文件权限由宿主负责。
+
 可以显式指定 `--must-call read --args VERSION --before edit`、`--forbid write`、`--contains TEXT` 或多次 `--rubric QUESTION`。顺序检查要求后续动作之前已经收到前置工具成功的回执，同轮并行请求不能证明先后。请复核 YAML 中退回到 `args_match` 的子串匹配。用 `args` 指定字段类型和值，用 `args_schema` 校验工具参数，用 `output_schema` 校验 JSON 回复。
 
 ## 数据和模型用量
@@ -127,7 +151,7 @@ healer trace last --json
 - **本地文件**　`.eval/config.yaml` 保存预算、禁用工具和提示词映射。分享前请复查 `.eval/cases/`、`.eval/tool-overrides.yaml`、`.eval/rules/` 和 `.eval/skills/`。`.eval/local.db` 及其 SQLite 辅助文件可能保存原始请求、响应与补丁证据，请勿提交或转发。
 - **提示词改动**　可用 `bindPrompt("orders", "system.md")` 或 `bind_prompt("orders", "system.md")` 绑定工作区内的 `.md` 或 `.txt` 文件，不支持符号链接。独立规则、工具说明和 [Skill](examples/skills/pi/rule-a48ba4a30e/SKILL.md) 需要代理、包装器或扩展继续加载。Skill 可指定 1 到 5 个触发短语，按最后一条用户消息做不区分大小写的字面匹配。
 - **在线请求**　Healer 通过 `codex exec` 使用本机 ChatGPT 登录。消息、历史工具回执、工具定义和相关诊断证据可能发往模型服务。系统会尝试遮盖常见密钥、个人信息和本机路径，仍有遗漏或改变模型决策的可能。请使用测试数据和受限权限。真实 Agent 会执行工具，可能改变业务状态。
-- **调用上限**　每条命令默认最多调用模型 32 次，可用 `--max-calls N` 调整。共 `N` 条用例时，首轮成功修复至少需要 `2N + 3` 次实时调用，使用录制基线时至少需要 `N + 4` 次。恢复上下文、语义判分和重试另计。
+- **调用上限**　每条命令默认最多调用模型 32 次，可用 `--max-calls N` 调整。共 `N` 条用例时，首轮成功修复至少需要 `2N + 3` 次实时调用，使用录制基线时至少需要 `N + 4` 次。同一目标每多一种未通过的问法，每轮需再调用 2 次。恢复上下文、语义判分和重试另计。
 
 ## 实际测了什么
 
