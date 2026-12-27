@@ -15,7 +15,7 @@ export function requireCalls(model: Inference, needed: number, purpose: string) 
         total +
         " calls, limit " +
         model.limit +
-        ". Check --max-calls. Extra context, semantic checks and retries may cost more. Validation incomplete.",
+        ". Check --max-calls. Additional controls, semantic checks and retries may cost more. Validation incomplete.",
     );
 }
 

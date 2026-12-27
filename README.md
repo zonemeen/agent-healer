@@ -101,6 +101,8 @@ For a function with a fixed set of required string fields, the Codex adapter acc
 
 One child process represents one task by default. For long-running services, start `healer proxy` by itself and supply `X-Healer-Trace-Id` per task. Use a returned `X-Healer-Span-Id` as `X-Healer-Parent-Span-Id` to link a later call in the same task.
 
+For recorded runs, give each agent invocation its own parent span. Retries are counted per invocation. Overlapping failures of the same tool with the same arguments count as one attempt when timing is available. Older recordings without end times are checked in recorded order. Use named fields such as `{path: "report.txt"}` or Python's `path="report.txt"` for path checks. A bare positional string has no reliable field name.
+
 ### Audit an existing runner
 
 A runner that already checks files, executed code or browser state can export [JSON checkpoints](examples/checkpoints.json) instead of routing traffic through a proxy. From this repository after `pnpm build`, try the synthetic packing example in a scratch directory.
@@ -144,9 +146,10 @@ From the repository root after `pnpm build`, compare the [candidate](examples/ou
 
 Both runs pass 1/2 checks. The candidate fixes `packing/units` but ships before approval, so `packing/events` regresses and the command exits with `1`. With `--against`, `0` means no new failures. Omit that option to require all checks to pass. Invalid or unpaired data returns `2`.
 
-- Use a unique outcome name within a task. Values must match exactly, including JSON types and array order. A missing `actual` fails, even when `expected` is `null`. A named task needs every supplied outcome and any reported `task_passed` to pass. Decision checks are scored separately.
-- Keep checkpoint IDs, task IDs, agents, user messages, model settings, tool schemas, checks and expected values stable across both runs. Instructions, tool descriptions and intermediate results may change. With observations alone, the runner must ensure identical inputs. Pairing cannot establish that two runs were independent.
-- `--json` keeps decisions in `data`. See `summary` for scores, missing evidence and disagreements between decisions and tasks. `comparison` lists improvements and regressions, including lost evidence and new setup or safety failures. Outcome values stay out of reports and saved cases. Save an individual decision in a separate command.
+- Within each run, share a `task_id` only across decisions and outcomes from the same execution path. Use separate IDs for independent paths. A task passes when all supplied outcomes and any reported `task_passed` pass. Decisions are scored separately.
+- Use unique outcome names per task. JSON types, values and array order must match. Missing `actual` fails even when `expected` is `null`. Encode integers outside JavaScript's safe range as strings on both sides.
+- Keep IDs, agents, user messages, model and sampling settings, tool schemas (including `strict`), checks and expectations stable. Instructions, tool descriptions and intermediate results may change. With observations alone, the runner must ensure identical inputs.
+- In `--json`, see `data` for decisions and `summary` for scores and disagreements. Under `comparison.improved` and `comparison.regressed`, `issues` tracks distinct rules (e.g. `job/outside/edit`) even on an already failing decision. Checks skipped due to setup errors do not count as changes. `usage` tracks added or lost measurements (e.g. `job/tokens`). Zero is measured. Losing a measurement is a regression. Outcome values stay out of reports and saved cases.
 
 **Other recording formats.** Set a checkpoint's `protocol` to `responses` for OpenAI Responses or `anthropic` for Anthropic Messages and supply the [native request and completed response](test/recordings.test.mjs). Offline audit supports text and function calls with inline history. Supply the final response after streaming. Media, server-side history, built-in tools and provider-specific replay or `--save` are unsupported. No provider login is needed.
 
@@ -160,7 +163,7 @@ Both runs pass 1/2 checks. The candidate fixes `packing/units` but ships before 
 | `healer flag last -m "feedback"` | Create a case from feedback. Use `--step 2` or `--agent NAME` to resolve ambiguity. |
 | `healer test [case_id]` | Request a fresh decision for one case or the whole suite. Use `--recorded` to grade the original local recording. Semantic checks can still call the model. |
 | `healer test --smoke` | Run the smoke tier. Automatic selection takes up to two cases per group and fifteen overall. |
-| `healer test delivery --repeat 3` | Require three independent live passes. |
+| `healer test delivery --repeat 3` | Require three independent live passes, with fresh semantic grading on each trial. |
 | `healer heal [case_id]` | Try to repair a single reproducible failure. `--recorded` uses local recordings for the baseline and still runs live verification. |
 | `healer apply` | Write the latest verified change after checking for stale inputs. Git commits remain manual. |
 | `healer calibrate delivery --flip -m "correction"` | Replace a case only if the new check flips the recorded verdict. Safety and budget failures cannot be overridden this way. |
@@ -170,9 +173,12 @@ Both runs pass 1/2 checks. The candidate fixes `packing/units` but ships before 
 ### How verification works
 
 1. Healer checks budgets, repeated errors, prohibited actions and tool schemas. It then evaluates tool names, typed arguments, ordering, literal text and JSON output. Each positive semantic verdict must cite the span ID and quote the current answer or one of its outgoing calls. Earlier tool results provide context only.
-2. `heal` checks the original input without a patch. If a shortened case passes, it can restore redacted context from the matching local trace and try again. If the failure cannot be reproduced, the pending patch is cleared.
+2. Live `test` and `heal` use the same replay input. If the local recording reproduces the saved YAML request exactly, Healer restores any omitted redacted history (`context: restored`). Otherwise it uses the YAML request (`context: slice`), including manual edits. For older bound prompts, restoration requires an exact match to the original prompt or a complete paragraph prefix. If the unpatched target passes, there is no repair to apply.
 3. Healer tries up to two changes to a prompt, tool description or keyword-triggered skill. For a runtime problem it can recommend a code change for a developer. Each proposed patch must pass three fresh target trials and a replay of all previously passing cases. `verified` can coexist with older failures, which `heal --json` lists under `remaining`.
-4. Reserve independent inputs with `healer flag last --holdout -m "reason"`, `healer audit file.json --save ID --holdout -m "reason"` or `tier: holdout` in YAML. During `heal`, these cases stay out of diagnosis and retries. The first candidate to clear development checks gets one fresh trial per holdout. A failure ends the run without a diff or an applicable change. Full `healer test` includes holdouts. `--smoke` skips them.
+4. Reserve independent inputs with `healer flag last --holdout -m "reason"`, `healer audit file.json --save ID --holdout -m "reason"` or `tier: holdout` in YAML. Healer rejects holdouts that duplicate another case’s model input before or after the proposed change. Holdouts stay out of diagnosis and retries. The first candidate to clear development checks gets one fresh trial per holdout. A failure ends the run without a diff or an applicable change. Full `healer test` includes holdouts. `--smoke` skips them.
+5. A failed model process invalidates the run even if it already emitted an answer. Run `heal` again if the verification version, effective configuration, cases or replay inputs change, or if a newly passing case would regress. `apply` checks these conditions before writing.
+
+Recorded multi-turn runs and single turns with an agent parent count the recorded model calls as steps. A standalone decision estimates steps from message history. Missing token or latency data can limit the reported scope even when the step count is known.
 
 If a tool writes both plans and deliverables, narrow the second action in YAML. With `must_call_before: {tool: read, before_tool: patch, before_args_match: "Add File: outputs/"}`, the agent may save a plan first. Adding an output file still requires a successful read. The match is a literal substring of serialized arguments. The host still enforces file permissions.
 
@@ -183,7 +189,8 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 - **Local files.** `.eval/config.yaml` sets budgets, denied tools and prompt mappings. Review `.eval/cases/`, `.eval/tool-overrides.yaml`, `.eval/rules/` and `.eval/skills/` before sharing them. Keep `.eval/local.db` and its SQLite sidecar files private. They can contain original requests, responses and patch evidence.
 - **Prompt changes.** Use `bindPrompt("orders", "system.md")` or `bind_prompt("orders", "system.md")` to bind a workspace `.md` or `.txt` file. Symlinks are rejected. Standalone rules, tool descriptions and [skills](examples/skills/pi/rule-a48ba4a30e/SKILL.md) need an active proxy, wrapper or extension to load them. Skill triggers match one to five literal phrases in the latest user message, ignoring case.
 - **Live requests.** Healer uses `codex exec` with your ChatGPT login. Messages, prior tool results, tool definitions and relevant diagnostic evidence can leave the machine. Healer attempts to mask common secrets, personal details and local paths, but redaction can miss values or change behavior. Use test data and limited permissions. A real agent can execute tools and change state.
-- **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases including `H` holdouts, a successful first repair needs at least `2N − H + 3` live calls or `N + 4` with a recorded baseline. Each additional failing development variation of the target costs two more calls per attempt. Context restoration, semantic grading and retries can cost more.
+- **Replay context.** Restoring earlier messages and tool receipts can increase input tokens without adding a model call. File, image and audio attachments are omitted. To limit replay to the saved conversation, copy the reviewed YAML and required instructions to a clean workspace without the recording database.
+- **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases including `H` holdouts, a successful first repair needs at least `2N − H + 3` live calls or `N + 4` with a recorded baseline. Each additional failing development variation of the target costs two more calls per attempt. Additional controls, semantic grading and retries can cost more.
 
 ## What we tested
 

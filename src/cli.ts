@@ -30,6 +30,7 @@ Use --json for structured output. --max-calls N caps Codex requests per command.
 --against fails on new regressions. Omit it to require every check to pass.
 --holdout reserves a case for the final check after a candidate passes development cases.
 --recorded grades the captured decision. heal rechecks the target live before proposing a change.
+Live test and heal restore redacted history from matching local recordings when available.
 --no-record delegates recording and rule injection to the SDK/extension.
 Without a command, proxy prints the local OpenAI endpoint and ephemeral key.`;
 function positive(value: string | undefined, fallback?: number) {
