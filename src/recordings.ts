@@ -193,6 +193,7 @@ const anthropic = z.object({
         z.object({
           name,
           input_schema: record,
+          strict: z.boolean().optional(),
           description: z.string().optional(),
           type: z.literal("custom").optional(),
         }),
@@ -251,9 +252,9 @@ function fromAnthropic({ request: r, response: s }: z.infer<typeof anthropic>) {
       ...settings,
       messages,
       stop: r.stop_sequences,
-      tools: tools?.map(({ name, description, input_schema }) => ({
+      tools: tools?.map(({ name, description, input_schema, strict }) => ({
         type: "function",
-        function: { name, description, parameters: input_schema },
+        function: { name, description, parameters: input_schema, strict },
       })),
       tool_choice:
         choice?.type === "tool"

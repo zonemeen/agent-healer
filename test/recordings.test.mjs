@@ -156,6 +156,10 @@ test("changes to generation settings prevent paired comparison", async (t) => {
     if (row.protocol === "responses") changed.request.top_p = 0.8;
     else changed.request.stop_sequences = ["DONE"];
     await assert.rejects(audit(store, fake(), [changed], { against: [row] }), /changed/);
+    const weakened = structuredClone(row);
+    row.request.tools[0].strict = true;
+    weakened.request.tools[0].strict = false;
+    await assert.rejects(audit(store, fake(), [weakened], { against: [row] }), /schema changed/);
   }
 });
 

@@ -769,6 +769,24 @@ test("missing usage is not a budget improvement and zero is measured", async (t)
   assert.equal(measured.failed, false);
   assert.deepEqual(measured.comparison.improved.decisions, ["check"]);
   assert.deepEqual(measured.comparison.improved.issues, ["check/tokens"]);
+  await assert.rejects(check({ tokens: 2, output_tokens: 3 }), /exceed total/);
+  const over = checkpoint("check", { response: { ...answer("ready"), output_tokens: 60001 } });
+  const observed = await audit(s, fake(), [over], { against: [checkpoint("check")] });
+  assert.equal(observed.failed, true);
+  assert.deepEqual(observed.comparison.regressed.issues, ["check/tokens"]);
+});
+
+test("a skipped decision is neither a new miss nor a fix when only tool setup changes", async (t) => {
+  const s = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const ok = checkpoint("init", { expected_tools: ["read", "edit"], response: answer("waiting") });
+  const broken = { ...ok, request: request(undefined, []) };
+  const forward = await audit(s, fake(), [ok], { against: [broken] });
+  const backward = await audit(s, fake(), [broken], { against: [ok] });
+  assert.equal(forward.failed, false);
+  assert.equal(backward.failed, true);
+  assert.deepEqual(forward.comparison.regressed.issues, []);
+  assert.deepEqual(backward.comparison.improved.issues, []);
 });
 
 test("a new forbidden call or failed check still matters on an already failing decision", async (t) => {

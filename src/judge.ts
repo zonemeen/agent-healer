@@ -158,7 +158,7 @@ function invariants(store: Store, req: Request, d: Decision) {
   const issues: Problems = new Map();
   if (req.messages.filter((m) => m.role === "assistant").length + 1 > config.max_steps)
     issues.set("steps", "Step limit exceeded");
-  if (d.tokens !== undefined && d.tokens > config.max_tokens) issues.set("tokens", "Token limit exceeded");
+  if ((d.tokens ?? d.output_tokens ?? 0) > config.max_tokens) issues.set("tokens", "Token limit exceeded");
   if (d.latency_ms !== undefined && d.latency_ms > config.max_latency_ms)
     issues.set("latency_ms", "Latency limit exceeded");
   for (const call of history(req).flat()) callRisks(store, call, issues);
@@ -263,7 +263,8 @@ export function checkRules(store: Store, c: Pick<Case, "checks">, req: Request, 
     pass: stage === "passed",
     stage,
     reasons: [...red.values(), ...misses.values()],
-    issues: [...red.keys(), ...misses.keys()],
+    invariants: [...red.keys()],
+    misses: [...misses.keys()],
   };
 }
 

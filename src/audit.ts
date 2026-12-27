@@ -47,12 +47,16 @@ const observation = z.strictObject({
 });
 const records = z.array(z.preprocess(normalizeRecording, z.union([checkpoint, observation]))).min(1);
 type Verdicts = Map<string, boolean>;
+type Issues = Map<string, "independent" | "decision">;
 type Contract = { input: unknown; tools?: Map<string, string> };
 function totals(items: Verdicts) {
   return { passed: [...items.values()].filter(Boolean).length, total: items.size };
 }
 
-function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Set<string>) {
+function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Issues) {
+  const { tokens, output_tokens } = row.response;
+  if (tokens !== undefined && output_tokens !== undefined && output_tokens > tokens)
+    throw new Error("Output tokens exceed total tokens at " + row.id);
   if (row.replay) {
     if (row.protocol) throw new Error("Provider recordings are audit-only");
     textInput(row.request, false);
@@ -84,7 +88,9 @@ function checkDecision(store: Store, row: z.infer<typeof checkpoint>, issues: Se
     request,
     row.response,
   );
-  for (const issue of [...setup.keys(), ...rules.issues]) issues.add(row.id + "/" + issue);
+  for (const issue of [...setup.keys(), ...rules.invariants]) issues.set(row.id + "/" + issue, "independent");
+  for (const issue of rules.misses)
+    issues.set(row.id + "/" + issue, issue.startsWith("forbidden/") ? "independent" : "decision");
   const { pass, stage, reasons } = setup.size
     ? { pass: false, stage: "setup", reasons: [...setup.values()] }
     : rules;
@@ -137,7 +143,7 @@ function grade(store: Store, input: unknown) {
   const invariants: Verdicts = new Map();
   const availability: Verdicts = new Map();
   const usage: Verdicts = new Map();
-  const issues = new Set<string>();
+  const issues: Issues = new Map();
   const byTask: Verdicts = new Map();
   for (const row of rows) {
     if ("outcomes" in row) {
@@ -229,11 +235,16 @@ function compare(before: Run, after: Run) {
   function diff(from: Run, to: Run) {
     const issues = [];
     const unmeasured = new Set<string>();
-    for (const key of from.issues) {
+    for (const [key, scope] of from.issues) {
       if (to.issues.has(key)) continue;
+      const id = key.split("/")[0];
+      if (scope === "decision" && !to.scores.setup.get(id)) continue;
       // Dropping the evidence for an overrun cannot count as fixing it.
-      if (to.scores.usage.get(key) === false) unmeasured.add(key.split("/")[0]);
-      else issues.push(key);
+      if (to.scores.usage.get(key) === false) {
+        unmeasured.add(id);
+        if (from === before) continue;
+      }
+      issues.push(key);
     }
     const changes = (key: keyof Run["scores"]) =>
       [...from.scores[key].keys()].filter(
