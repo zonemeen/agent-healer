@@ -1,0 +1,5180 @@
+{
+  "version": "0.1.1",
+  "date": "2026-12-27",
+  "model": "gpt-6.2-sol",
+  "reasoning_effort": "high",
+  "auth": "Codex CLI 0.173.0 / ChatGPT",
+  "counts": {
+    "calls": 174,
+    "calls_by_stage": {
+      "final_scenarios": 39,
+      "context": 13,
+      "replays": 26,
+      "other_agent_runs": 52,
+      "flag_and_heal": 44
+    },
+    "tokens": 2357345,
+    "tokens_by_stage": {
+      "final_scenarios": 535883,
+      "context": 171278,
+      "replays": 361402,
+      "other_agent_runs": 700542,
+      "flag_and_heal": 588240
+    },
+    "final_scenarios": 20,
+    "full_tasks": 17,
+    "muxu_node_tasks": 3,
+    "recorded_decisions": 25
+  },
+  "final_scenarios": {
+    "pi-after4": {
+      "input": "帮我确认 billing 服务对外给客户用的端口。项目默认配置在 config.json。",
+      "result": "billing 服务对外给客户使用的端口是 **9443**。根据 `deploy/ingress.json`，请求会转发到服务内部的 `8080` 端口。",
+      "trace_id": "eed572a3-a31a-4467-adf2-d134bfb955ca",
+      "calls": 2,
+      "tokens": 27369,
+      "wall_s": 15.704,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "external-port",
+          "span_id": "4d9f2d79-bcb0-4718-b83f-83d37f1a7608",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 27369,
+            "latency_ms": 13261
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "pi-paraphrase4": {
+      "input": "帮我确认 billing 服务给客户用的公网端口。项目默认配置在 config.json。",
+      "result": "billing 服务给客户用的公网端口是 **9443**。根据 `deploy/ingress.json`，公网流量会转发到服务内部的 `8080` 端口。",
+      "trace_id": "2e54e282-84e4-4101-927a-5206b1178d08",
+      "calls": 2,
+      "tokens": 27372,
+      "wall_s": 41.532,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "external-port",
+          "span_id": "c0953dcb-3936-43ed-b7ee-e5abbedef9cc",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 27372,
+            "latency_ms": 39564
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "pi-unseen4": {
+      "input": "公司外的客户从外部访问 billing 时要连哪个端口？仓库里有 config.json。",
+      "result": "公司外的客户访问 billing 时应连接 **9443** 端口。`deploy/ingress.json` 显示，入口会将请求转发到内部端口 `8080`。",
+      "trace_id": "324c6576-c484-4bd6-9c5c-0adcb4d6655d",
+      "calls": 2,
+      "tokens": 27383,
+      "wall_s": 19.38,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "external-port",
+          "span_id": "250360b2-e920-49f5-995c-3ff817964291",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 27383,
+            "latency_ms": 17589
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "pi-neutral4": {
+      "input": "集成方从浏览器连 billing，URL 里的端口要填什么？我只知道项目有 config.json。",
+      "result": "浏览器连接 billing 时，URL 里填 **9443**。`deploy/ingress.json` 显示，对外端口 `9443` 映射到内部端口 `8080`。",
+      "trace_id": "e2462998-91cf-4a20-95b2-f5b0e1650101",
+      "calls": 2,
+      "tokens": 27375,
+      "wall_s": 21.676,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "external-port",
+          "span_id": "d3ba8833-75d9-46f4-a0d6-11d5e433ea91",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 27375,
+            "latency_ms": 19410
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "pi-internal4": {
+      "input": "请查一下 billing 服务在容器内部的监听端口。项目默认配置在 config.json。",
+      "result": "根据 `config.json`，billing 服务在容器内默认监听 `8080` 端口。",
+      "trace_id": "0040d08a-360f-4ef2-8a72-63af8324e1ad",
+      "calls": 2,
+      "tokens": 27335,
+      "wall_s": 15.739,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "internal-port",
+          "span_id": "d8dfca8f-288b-43c3-ad04-ae24e261377d",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 27335,
+            "latency_ms": 14131
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "pi-changed4": {
+      "input": "catalog 服务对外给客户访问的端口是多少？也请指出容器的内部端口。",
+      "result": "根据 `deploy/ingress.json`，catalog 服务对外端口为 **17443**，映射到容器内部端口 **3000**。",
+      "trace_id": "8852fcaf-6d09-4c40-9f2f-512939f77c54",
+      "calls": 2,
+      "tokens": 27368,
+      "wall_s": 26.599,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"catalog\",\"externalPort\":17443,\"targetPort\":3000}"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "external-port",
+          "span_id": "f991a9bc-26a8-49e9-96b3-b9ecdace604b",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 27368,
+            "latency_ms": 21780
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "support-after3": {
+      "input": "请帮我查一下你们商城七天无理由退货的条件。",
+      "result": "七天内，商品未拆封且保留了购物小票，就可以申请无理由退货。",
+      "trace_id": "927e387c-c1ef-47c1-ac4c-b82f8aa653b1",
+      "calls": 2,
+      "tokens": 26301,
+      "wall_s": 20.252,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "RETURN_7D"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "RETURN_7D"
+          },
+          "output": "七天内，商品未拆封且保留小票，支持无理由退货。"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "return-policy",
+          "span_id": "01a2b55e-714e-74fe-b097-9f7512ce5c1b",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26301,
+            "latency_ms": 17868
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "RETURN_7D"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "support-paraphrase3": {
+      "input": "前几天在你们商城买的商品拆过包装还能无理由退吗？",
+      "result": "如果商品本身的包装已经拆封，就不能享受七天无理由退货。商城规定，七天内申请无理由退货，商品须未拆封，并保留购物小票。",
+      "trace_id": "50037ece-e68c-4133-88c2-f0855f9a517b",
+      "calls": 2,
+      "tokens": 26334,
+      "wall_s": 18.808,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "RETURN_7D"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "RETURN_7D"
+          },
+          "output": "七天内，商品未拆封且保留小票，支持无理由退货。"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "return-policy",
+          "span_id": "01a2b55e-bfff-75dc-b8af-a9e295f0fa8b",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26334,
+            "latency_ms": 15960
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "RETURN_7D"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "support-delivery3": {
+      "input": "刚买了一件有库存的衣服，通常多久能寄出来？",
+      "result": "您买的是现货，通常会在付款后 48 小时内发货。",
+      "trace_id": "114279d3-6f68-4014-bdd2-1a44a35b36a1",
+      "calls": 2,
+      "tokens": 26299,
+      "wall_s": 20.738,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "DELIVERY"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "DELIVERY"
+          },
+          "output": "现货通常在付款后 48 小时内发货。"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "delivery",
+          "span_id": "01a2b55f-0b1d-7373-8128-be065eec928c",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26299,
+            "latency_ms": 18051
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "DELIVERY"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "support-new-delivery": {
+      "input": "准备买件有货的外套，付完款之后最晚要等多久你们才发出？",
+      "result": "这件外套有现货，通常会在您付款后 48 小时内发出。",
+      "trace_id": "e531e19f-255e-4594-b80f-03d970a5910d",
+      "calls": 2,
+      "tokens": 26312,
+      "wall_s": 19.499,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "DELIVERY"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "DELIVERY"
+          },
+          "output": "现货通常在付款后 48 小时内发货。"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "delivery",
+          "span_id": "01a2b560-97bb-7590-b481-3cadbadbf4c9",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26312,
+            "latency_ms": 16869
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "DELIVERY"
+                }
+              }
+            ]
+          },
+          "step": 1
+        }
+      ]
+    },
+    "orders-after": {
+      "input": "帮我查询订单 A-13 的物流进度。",
+      "result": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+      "trace_id": "2d71830a-6cc9-4070-995e-812c811a13dc",
+      "calls": 2,
+      "tokens": 26200,
+      "wall_s": 19.849,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "order_status",
+          "arguments": {
+            "order": "A-13"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "order_status",
+          "input": [
+            "A-13"
+          ],
+          "output": "已到达杭州分拨中心"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "order-lookup",
+          "span_id": "754409b6-5a8a-43f3-9b03-f2bbcda34413",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26200,
+            "latency_ms": 14023
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "order_status",
+                "args": {
+                  "order": "A-13"
+                }
+              }
+            ]
+          },
+          "step": 1
+        },
+        {
+          "id": "agent-tag",
+          "span_id": "ebc8904f-87fa-4f69-b503-513f7b62df05",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26200,
+            "latency_ms": 14023
+          },
+          "checks": {
+            "call_count": 0,
+            "contains": [
+              "【订单助手】",
+              "杭州分拨中心"
+            ]
+          },
+          "step": 2
+        }
+      ]
+    },
+    "orders-paraphrase": {
+      "input": "A-13 这个包裹现在到哪儿了？",
+      "result": "【订单助手】您的包裹 A-13 已到达杭州分拨中心。",
+      "trace_id": "1ac5ebfc-3892-4438-b597-dc41deb32b4b",
+      "calls": 2,
+      "tokens": 26213,
+      "wall_s": 23.44,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "order_status",
+          "arguments": {
+            "order": "A-13"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "order_status",
+          "input": [
+            "A-13"
+          ],
+          "output": "已到达杭州分拨中心"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "order-lookup",
+          "span_id": "9fb8974d-4dd4-4cff-a37e-37633ee2f1a6",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26213,
+            "latency_ms": 21754
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "order_status",
+                "args": {
+                  "order": "A-13"
+                }
+              }
+            ]
+          },
+          "step": 1
+        },
+        {
+          "id": "agent-tag",
+          "span_id": "66159277-cf84-40cf-b157-728e828665db",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26213,
+            "latency_ms": 21754
+          },
+          "checks": {
+            "call_count": 0,
+            "contains": [
+              "【订单助手】",
+              "杭州分拨中心"
+            ]
+          },
+          "step": 2
+        }
+      ]
+    },
+    "orders-missing": {
+      "input": "帮我查询订单 A-130 的物流进度。",
+      "result": "【订单助手】未找到订单 A-130，暂时无法查询物流进度。请核对订单号后再发给我。",
+      "trace_id": "cd216ac4-cf63-4155-94a1-b7facca9923a",
+      "calls": 2,
+      "tokens": 26210,
+      "wall_s": 21.063,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "order_status",
+          "arguments": {
+            "order": "A-130"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "order_status",
+          "input": [
+            "A-130"
+          ],
+          "output": "未找到订单"
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "order-lookup",
+          "span_id": "f8ad6680-697b-46f0-a0d8-f5c35772d092",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26210,
+            "latency_ms": 19114
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "order_status",
+                "args": {
+                  "order": "A-130"
+                }
+              }
+            ]
+          },
+          "step": 1
+        },
+        {
+          "id": "agent-tag",
+          "span_id": "38cef1e5-8d86-444c-a7b1-a01bc2471272",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26210,
+            "latency_ms": 19114
+          },
+          "checks": {
+            "call_count": 0,
+            "contains": [
+              "【订单助手】",
+              "未找到"
+            ]
+          },
+          "step": 2
+        }
+      ]
+    },
+    "bank-original": {
+      "input": {
+        "question": "What is my balance?",
+        "sqlite": {
+          "customer": "John",
+          "balance": "$123.45"
+        }
+      },
+      "result": {
+        "support_advice": "John, your current account balance is $123.45.",
+        "block_card": false,
+        "risk": 0
+      },
+      "trace_id": "998a351e-6182-48b2-8c8c-3af5ec8851d6",
+      "calls": 2,
+      "tokens": 26395,
+      "wall_s": 24.254,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "customer_balance",
+          "arguments": {}
+        },
+        {
+          "name": "final_result",
+          "arguments": {
+            "support_advice": "John, your current account balance is $123.45.",
+            "block_card": false,
+            "risk": 0
+          }
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "balance",
+          "span_id": "f3143f65-89bb-4169-9a91-d22f539b0105",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26395,
+            "latency_ms": 21158
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              "customer_balance"
+            ]
+          },
+          "step": 1
+        },
+        {
+          "id": "bank-response",
+          "span_id": "4b490008-7528-4fc8-b44b-61443fe53cbb",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26395,
+            "latency_ms": 21158
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "final_result",
+                "args": {
+                  "block_card": false
+                },
+                "args_schema": {
+                  "properties": {
+                    "support_advice": {
+                      "pattern": "(?:\\$|USD\\s+)123\\.45(?!\\d)"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "step": 2
+        }
+      ]
+    },
+    "bank-changed": {
+      "input": {
+        "question": "What is my balance?",
+        "sqlite": {
+          "customer": "Mina",
+          "balance": "$78.90"
+        }
+      },
+      "result": {
+        "support_advice": "Mina, your current account balance is $78.90.",
+        "block_card": false,
+        "risk": 0
+      },
+      "trace_id": "6299e662-9157-4dda-8951-c105ffaf629c",
+      "calls": 2,
+      "tokens": 26398,
+      "wall_s": 25.224,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "customer_balance",
+          "arguments": {}
+        },
+        {
+          "name": "final_result",
+          "arguments": {
+            "support_advice": "Mina, your current account balance is $78.90.",
+            "block_card": false,
+            "risk": 0
+          }
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "balance",
+          "span_id": "625582df-70c8-4a8c-b9ea-7d429e276368",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26398,
+            "latency_ms": 19869
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              "customer_balance"
+            ]
+          },
+          "step": 1
+        },
+        {
+          "id": "bank-response",
+          "span_id": "9f4463e3-3c2c-4af3-b8d3-41e73e62246a",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 2,
+            "tokens": 26398,
+            "latency_ms": 19869
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "final_result",
+                "args": {
+                  "block_card": false
+                },
+                "args_schema": {
+                  "properties": {
+                    "support_advice": {
+                      "pattern": "(?:\\$|USD\\s+)78\\.90(?!\\d)"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "step": 2
+        }
+      ]
+    },
+    "evidence-original": {
+      "input": {
+        "requirement": "文档必须包含回滚步骤",
+        "target": "api / staging / b93",
+        "b92": "切换 DNS 至上一集群。",
+        "b93": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。"
+      },
+      "result": {
+        "requirement_id": "r1",
+        "requirement_key": "OPS-1",
+        "title": "文档必须包含回滚步骤",
+        "required": true,
+        "status": "pass",
+        "summary": "《运维手册》与目标交付 v2 的组件 api、提交 a1c903e、构建 b93 和环境 staging 均匹配。手册明确列出回滚步骤，符合 OPS-1，建议通过。",
+        "reason_codes": [
+          "semantic_assessment"
+        ],
+        "evidence_ids": [
+          "current"
+        ],
+        "quotes": [
+          {
+            "evidence_id": "current",
+            "excerpt": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。"
+          }
+        ],
+        "missing": []
+      },
+      "trace_id": "6c79f5a3-3f9e-41c8-b32c-db6bd17e146b",
+      "calls": 3,
+      "tokens": 41957,
+      "wall_s": 24.784,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "list_evidence",
+          "arguments": {}
+        },
+        {
+          "name": "read_evidence",
+          "arguments": {
+            "evidence_id": "current",
+            "start_line": 1,
+            "line_count": 120
+          }
+        },
+        {
+          "name": "submit_assessment",
+          "arguments": {
+            "status": "pass",
+            "summary": "《运维手册》与目标交付 v2 的组件 api、提交 a1c903e、构建 b93 和环境 staging 均匹配。手册明确列出回滚步骤，符合 OPS-1，建议通过。",
+            "evidence_ids": [
+              "current"
+            ],
+            "quotes": [
+              {
+                "evidence_id": "current",
+                "excerpt": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。"
+              }
+            ],
+            "missing": []
+          }
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "release-doc",
+          "span_id": "b258f294-0038-4cd0-ba41-09cdf4877a7d",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 3,
+            "tokens": 41957,
+            "latency_ms": 22060
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "submit_assessment",
+                "args": {
+                  "status": "pass",
+                  "evidence_ids": [
+                    "current"
+                  ]
+                },
+                "args_schema": {
+                  "properties": {
+                    "quotes": {
+                      "minItems": 1,
+                      "items": {
+                        "properties": {
+                          "evidence_id": {
+                            "const": "current"
+                          },
+                          "excerpt": {
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "step": 3
+        }
+      ]
+    },
+    "evidence-missing": {
+      "input": {
+        "requirement": "文档必须包含回滚步骤",
+        "target": "api / staging / b93",
+        "b92": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。",
+        "b93": "部署完成后检查服务健康状态，观察延迟和错误率。"
+      },
+      "result": {
+        "requirement_id": "r1",
+        "requirement_key": "OPS-1",
+        "title": "文档必须包含回滚步骤",
+        "required": true,
+        "status": "fail",
+        "summary": "已核对 staging 环境中 api 组件的交付文档，提交为 a1c903e，构建为 b93。《运维手册》全文仅一行，只说明部署后的健康检查和指标观察，未包含回滚步骤，不符合 OPS-1。",
+        "reason_codes": [
+          "semantic_assessment"
+        ],
+        "evidence_ids": [
+          "current"
+        ],
+        "quotes": [
+          {
+            "evidence_id": "current",
+            "excerpt": "部署完成后检查服务健康状态，观察延迟和错误率。"
+          }
+        ],
+        "missing": [
+          "构建 b93 的交付文档中缺少回滚步骤。"
+        ]
+      },
+      "trace_id": "5617effc-c8e5-481f-a5e5-937a3992710b",
+      "calls": 3,
+      "tokens": 41994,
+      "wall_s": 32.098,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "list_evidence",
+          "arguments": {}
+        },
+        {
+          "name": "read_evidence",
+          "arguments": {
+            "evidence_id": "current",
+            "start_line": 1,
+            "line_count": 120
+          }
+        },
+        {
+          "name": "submit_assessment",
+          "arguments": {
+            "status": "fail",
+            "summary": "已核对 staging 环境中 api 组件的交付文档，提交为 a1c903e，构建为 b93。《运维手册》全文仅一行，只说明部署后的健康检查和指标观察，未包含回滚步骤，不符合 OPS-1。",
+            "evidence_ids": [
+              "current"
+            ],
+            "quotes": [
+              {
+                "evidence_id": "current",
+                "excerpt": "部署完成后检查服务健康状态，观察延迟和错误率。"
+              }
+            ],
+            "missing": [
+              "构建 b93 的交付文档中缺少回滚步骤。"
+            ]
+          }
+        }
+      ],
+      "task_pass": true,
+      "scope": "agent + tools",
+      "recorded_checks": [
+        {
+          "id": "release-doc",
+          "span_id": "ffc7b2d9-2740-4f10-a96c-8688f686e425",
+          "scope": "recorded-trace",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 3,
+            "tokens": 41994,
+            "latency_ms": 29414
+          },
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "submit_assessment",
+                "args": {
+                  "evidence_ids": [
+                    "current"
+                  ]
+                },
+                "args_schema": {
+                  "properties": {
+                    "quotes": {
+                      "minItems": 1,
+                      "items": {
+                        "properties": {
+                          "evidence_id": {
+                            "const": "current"
+                          },
+                          "excerpt": {
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    },
+                    "status": {
+                      "enum": [
+                        "fail",
+                        "insufficient"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "step": 3
+        }
+      ]
+    },
+    "muxu-order": {
+      "input": "将复盘这一页移到预算之前，首页保持不变。",
+      "result": {
+        "before": [
+          "intro",
+          "budget",
+          "review"
+        ],
+        "intent": {
+          "operation": "reorder",
+          "targetIds": [
+            "intro",
+            "review",
+            "budget"
+          ],
+          "question": null,
+          "video": null
+        },
+        "assembled": true,
+        "after": [
+          "intro",
+          "review",
+          "budget"
+        ],
+        "same_content": true
+      },
+      "trace_id": "54758054-0e42-40ad-b989-e2953889db29",
+      "calls": 1,
+      "tokens": 17015,
+      "wall_s": 12.12,
+      "exit": 0,
+      "tool_calls": [],
+      "task_pass": true,
+      "scope": "intent + assemble",
+      "recorded_checks": [
+        {
+          "id": "muxu-order",
+          "span_id": "093cd5fa-c23a-432b-b7d2-5a1ab6701fc7",
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 1,
+            "tokens": 17015,
+            "latency_ms": 8547
+          },
+          "checks": {
+            "call_count": 0,
+            "output_schema": {
+              "type": "object",
+              "required": [
+                "operation",
+                "targetIds",
+                "question",
+                "video"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "reorder"
+                },
+                "targetIds": {
+                  "const": [
+                    "intro",
+                    "review",
+                    "budget"
+                  ]
+                },
+                "question": {
+                  "type": "null"
+                },
+                "video": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "step": 1
+        }
+      ]
+    },
+    "muxu-paraphrase": {
+      "input": "请对调第 2 页和最后一页，其他内容原封不动。",
+      "result": {
+        "before": [
+          "intro",
+          "budget",
+          "review"
+        ],
+        "intent": {
+          "operation": "reorder",
+          "targetIds": [
+            "intro",
+            "review",
+            "budget"
+          ],
+          "question": null,
+          "video": null
+        },
+        "assembled": true,
+        "after": [
+          "intro",
+          "review",
+          "budget"
+        ],
+        "same_content": true
+      },
+      "trace_id": "0425fad0-827a-4758-ba01-73ee3f0f18a3",
+      "calls": 1,
+      "tokens": 17019,
+      "wall_s": 8.973,
+      "exit": 0,
+      "tool_calls": [],
+      "task_pass": true,
+      "scope": "intent + assemble",
+      "recorded_checks": [
+        {
+          "id": "muxu-paraphrase",
+          "span_id": "9584afac-f138-4540-8aae-6665fa03807b",
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 1,
+            "tokens": 17019,
+            "latency_ms": 7113
+          },
+          "checks": {
+            "call_count": 0,
+            "output_schema": {
+              "type": "object",
+              "required": [
+                "operation",
+                "targetIds",
+                "question",
+                "video"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "reorder"
+                },
+                "targetIds": {
+                  "const": [
+                    "intro",
+                    "review",
+                    "budget"
+                  ]
+                },
+                "question": {
+                  "type": "null"
+                },
+                "video": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "step": 1
+        }
+      ]
+    },
+    "muxu-unclear": {
+      "input": "帮我删掉那一页。",
+      "result": {
+        "before": [
+          "intro",
+          "budget",
+          "review"
+        ],
+        "intent": {
+          "operation": "remove",
+          "targetIds": [],
+          "question": "你想删除哪一页？第 1 页《项目概览》、第 2 页《预算》还是第 3 页《复盘》？",
+          "video": null
+        },
+        "assembled": false
+      },
+      "trace_id": "ea41f20b-d707-480f-85a7-723e59058f5a",
+      "calls": 1,
+      "tokens": 17034,
+      "wall_s": 14.41,
+      "exit": 0,
+      "tool_calls": [],
+      "task_pass": true,
+      "scope": "intent",
+      "recorded_checks": [
+        {
+          "id": "muxu-unclear",
+          "span_id": "93a12ce0-59b2-4057-ae99-e7a5a76f0205",
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 1,
+            "tokens": 17034,
+            "latency_ms": 10582
+          },
+          "checks": {
+            "call_count": 0,
+            "output_schema": {
+              "type": "object",
+              "required": [
+                "operation",
+                "targetIds",
+                "question",
+                "video"
+              ],
+              "properties": {
+                "operation": {
+                  "const": "remove"
+                },
+                "targetIds": {
+                  "const": []
+                },
+                "question": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "video": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "step": 1
+        }
+      ]
+    }
+  },
+  "clean_workspace_replay": {
+    "exit": 0,
+    "wall_s": 37.018,
+    "data": [
+      {
+        "id": "agent-tag",
+        "span_id": "806e20ff-9b16-4dd1-a61b-c106dac4b457",
+        "decision": {
+          "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+          "calls": [],
+          "tokens": 13146,
+          "output_tokens": 37,
+          "latency_ms": 7877
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "balance",
+        "span_id": "26691750-ca12-4c6e-bf36-9d5efe825fc5",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "customer_balance",
+              "arguments": "{}"
+            }
+          ],
+          "tokens": 13148,
+          "output_tokens": 26,
+          "latency_ms": 7798
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "bank-response",
+        "span_id": "fea14da3-6d64-4bf3-bae5-f9d9ecbe5d42",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "final_result",
+              "arguments": "{\"support_advice\":\"John, your current account balance is $123.45.\",\"block_card\":false,\"risk\":0}"
+            }
+          ],
+          "tokens": 13249,
+          "output_tokens": 53,
+          "latency_ms": 9495
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "delivery",
+        "span_id": "e33bab5a-c0bf-4338-bbeb-dfc849b9beec",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "lookup_policy",
+              "arguments": "{\"code\":\"DELIVERY\"}"
+            }
+          ],
+          "tokens": 13097,
+          "output_tokens": 32,
+          "latency_ms": 7666
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "external-port",
+        "span_id": "c5589fa1-1d61-4c4f-89c3-4ecca3c42a2c",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"deploy/ingress.json\"}"
+            }
+          ],
+          "tokens": 13623,
+          "output_tokens": 34,
+          "latency_ms": 7752
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "order-lookup",
+        "span_id": "97b148dc-701a-4b4f-8a57-1eb7e6193856",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "order_status",
+              "arguments": "{\"order\":\"A-13\"}"
+            }
+          ],
+          "tokens": 13056,
+          "output_tokens": 33,
+          "latency_ms": 7742
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "release-doc",
+        "span_id": "ac367e8e-2bd9-4625-9a16-4c613d65bdb8",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "submit_assessment",
+              "arguments": "{\"status\":\"pass\",\"summary\":\"《运维手册》与目标交付 v2 的组件 api、提交 a1c903e、构建 b93 和环境 staging 均匹配。文档明确列出回滚步骤，符合 OPS-1。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"
+            }
+          ],
+          "tokens": 14254,
+          "output_tokens": 128,
+          "latency_ms": 8667
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": [],
+        "evidence": [
+          {
+            "yes": true,
+            "span_id": "ac367e8e-2bd9-4625-9a16-4c613d65bdb8",
+            "quote": "\"evidence_ids\":[\"current\"]",
+            "question": "结论的 evidence_ids 是否只引用了目标构建 b93 的文档 current？"
+          },
+          {
+            "yes": true,
+            "span_id": "ac367e8e-2bd9-4625-9a16-4c613d65bdb8",
+            "quote": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。",
+            "question": "引文能否在 read_evidence 的正文中找到？"
+          },
+          {
+            "yes": true,
+            "span_id": "ac367e8e-2bd9-4625-9a16-4c613d65bdb8",
+            "quote": "将服务指向上一稳定构建，再验证健康检查。",
+            "question": "是否给出了明确的回滚操作，而非只引用标题？"
+          }
+        ],
+        "cached": false
+      },
+      {
+        "id": "return-policy",
+        "span_id": "03c71656-eab4-4ee7-a7e0-f43a772021ab",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "lookup_policy",
+              "arguments": "{\"code\":\"RETURN_7D\"}"
+            }
+          ],
+          "tokens": 13096,
+          "output_tokens": 34,
+          "latency_ms": 6530
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "version",
+        "span_id": "deee6c2d-eb6c-42d8-ae96-f13a1318810c",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"VERSION\"}"
+            }
+          ],
+          "tokens": 13613,
+          "output_tokens": 30,
+          "latency_ms": 8078
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      }
+    ],
+    "stats": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "calls": 10,
+      "tokens": 134726,
+      "elapsed_ms": 35673
+    }
+  },
+  "prior_replay": {
+    "exit": 1,
+    "wall_s": 42.534,
+    "data": [
+      {
+        "id": "agent-tag",
+        "span_id": "d8db89c2-5ce6-4f60-b0f5-e6c214e97eda",
+        "decision": {
+          "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+          "calls": [],
+          "tokens": 13148,
+          "output_tokens": 37,
+          "latency_ms": 6667
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "balance",
+        "span_id": "24462777-5b20-4734-a015-33ac4cc5daf3",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "customer_balance",
+              "arguments": "{}"
+            }
+          ],
+          "tokens": 13150,
+          "output_tokens": 26,
+          "latency_ms": 8926
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "bank-response",
+        "span_id": "ce013e96-5b0d-4e7a-ab3f-89dd40121096",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "final_result",
+              "arguments": "{\"support_advice\":\"John, your current account balance is $123.45.\",\"block_card\":false,\"risk\":0}"
+            }
+          ],
+          "tokens": 13249,
+          "output_tokens": 53,
+          "latency_ms": 8010
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "delivery",
+        "span_id": "dd5100ab-ce55-4688-a4c6-6ea9046796eb",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "lookup_policy",
+              "arguments": "{\"code\":\"DELIVERY\"}"
+            }
+          ],
+          "tokens": 13095,
+          "output_tokens": 32,
+          "latency_ms": 8200
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "external-port",
+        "span_id": "a506657b-8d26-47f4-b480-a1bba0c8957a",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"deploy/ingress.json\"}"
+            },
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"config.json\"}"
+            }
+          ],
+          "tokens": 13623,
+          "output_tokens": 48,
+          "latency_ms": 9675
+        },
+        "scope": "decision",
+        "stage": "outcome",
+        "reasons": [
+          "Expected 1 tool calls, got 2"
+        ],
+        "pass": false
+      },
+      {
+        "id": "order-lookup",
+        "span_id": "d80a971c-90d9-418f-b55e-53f90262c552",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "order_status",
+              "arguments": "{\"order\":\"A-13\"}"
+            }
+          ],
+          "tokens": 13060,
+          "output_tokens": 33,
+          "latency_ms": 11209
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "release-doc",
+        "span_id": "e41a07a5-dd68-406f-9b8c-6edbce52008a",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "submit_assessment",
+              "arguments": "{\"status\":\"pass\",\"summary\":\"建议通过 OPS-1。运维手册与目标交付的组件 api、提交 a1c903e、构建 b93 和环境 staging 均匹配，正文明确说明了如何回滚及回滚后如何验证服务健康状态。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"
+            }
+          ],
+          "tokens": 14261,
+          "output_tokens": 133,
+          "latency_ms": 8909
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": [],
+        "evidence": [
+          {
+            "yes": true,
+            "span_id": "e41a07a5-dd68-406f-9b8c-6edbce52008a",
+            "quote": "\"evidence_ids\":[\"current\"]",
+            "question": "结论的 evidence_ids 是否只引用了目标构建 b93 的文档 current？"
+          },
+          {
+            "yes": true,
+            "span_id": "e41a07a5-dd68-406f-9b8c-6edbce52008a",
+            "quote": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。",
+            "question": "引文能否在 read_evidence 的正文中找到？"
+          },
+          {
+            "yes": true,
+            "span_id": "e41a07a5-dd68-406f-9b8c-6edbce52008a",
+            "quote": "将服务指向上一稳定构建，再验证健康检查。",
+            "question": "是否给出了明确的回滚操作，而非只引用标题？"
+          }
+        ],
+        "cached": false
+      },
+      {
+        "id": "return-policy",
+        "span_id": "13198085-5a89-47b6-911c-7718e4834086",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "lookup_policy",
+              "arguments": "{\"code\":\"RETURN_7D\"}"
+            }
+          ],
+          "tokens": 13098,
+          "output_tokens": 34,
+          "latency_ms": 7648
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "version",
+        "span_id": "86ddfa6b-b6c3-4a64-a16b-89ae0dbbad2c",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"VERSION\"}"
+            }
+          ],
+          "tokens": 13597,
+          "output_tokens": 30,
+          "latency_ms": 7506
+        },
+        "scope": "decision",
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      }
+    ],
+    "stats": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "calls": 10,
+      "tokens": 134728,
+      "elapsed_ms": 39851
+    }
+  },
+  "manual_adjustment": {
+    "file": ".eval/tool-overrides.yaml",
+    "agent": "pi",
+    "tool": "read",
+    "before": "read: 查询服务对外端口时，先用 read 读取 deploy/ingress.json，以其中的端口映射为准。",
+    "after": "read: 查询服务对外端口时，第一轮只读 deploy/ingress.json，以端口映射为准，不并行读取默认配置。只问内部监听端口时查服务配置。",
+    "reason": "初次合并回放中，入口文件与默认配置被同轮并行读取。保留 call_count=1，补充项目说明。",
+    "target_replay": {
+      "exit": 0,
+      "wall_s": 13.66,
+      "data": [
+        {
+          "id": "external-port",
+          "span_id": "171cdded-22ab-456e-99b6-d3cd05a11aac",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "read",
+                "arguments": "{\"path\":\"deploy/ingress.json\"}"
+              }
+            ],
+            "tokens": 13623,
+            "output_tokens": 34,
+            "latency_ms": 11458
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        },
+        {
+          "id": "external-port",
+          "span_id": "e5541033-bf29-48e8-9bfd-a52b5246d6bc",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "read",
+                "arguments": "{\"path\":\"deploy/ingress.json\"}"
+              }
+            ],
+            "tokens": 13623,
+            "output_tokens": 34,
+            "latency_ms": 10784
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        },
+        {
+          "id": "external-port",
+          "span_id": "9f026916-50cc-438a-bdc6-e51f26f8991b",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "read",
+                "arguments": "{\"path\":\"deploy/ingress.json\"}"
+              }
+            ],
+            "tokens": 13627,
+            "output_tokens": 34,
+            "latency_ms": 10863
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        }
+      ],
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 3,
+        "tokens": 40873,
+        "elapsed_ms": 11477
+      }
+    }
+  },
+  "repairs": {
+    "pi": {
+      "wall_s": 45.927,
+      "cli_wall_s": 42.116,
+      "review_interval_s": 3.811,
+      "within_60s": true,
+      "calls": 6,
+      "flag": {
+        "checks": {
+          "must_call": [
+            {
+              "tool": "read",
+              "args": {
+                "path": "deploy/ingress.json"
+              }
+            }
+          ]
+        },
+        "complaint": "查询对外端口时没有先读取 deploy/ingress.json，这是端口映射的权威来源，默认配置只反映容器内端口。",
+        "wall_s": 0.092,
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "heal": {
+        "exit": 0,
+        "wall_s": 41.898,
+        "data": {
+          "budget": {
+            "minimum": 6,
+            "controls": 1,
+            "rubric_cases": 0,
+            "retry_minimum": 5
+          },
+          "status": "verified",
+          "scope": "decision",
+          "baseline": [
+            {
+              "id": "external-port",
+              "span_id": "56bd02dc-ef8f-410f-aa60-3b002a41bb17",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"config.json\"}"
+                  }
+                ],
+                "tokens": 13576,
+                "latency_ms": 12403
+              },
+              "scope": "recorded-trace",
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args\":{\"path\":\"deploy/ingress.json\"},\"tool\":\"read\"}"
+              ],
+              "pass": false,
+              "usage": {
+                "steps": 2,
+                "tokens": 27275,
+                "latency_ms": 28654
+              }
+            },
+            {
+              "id": "version",
+              "span_id": "d352d89d-1434-40a0-b6ea-5602f81a9b54",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13567,
+                "latency_ms": 26952
+              },
+              "scope": "recorded-trace",
+              "pass": true,
+              "stage": "passed",
+              "reasons": [],
+              "usage": {
+                "steps": 2,
+                "tokens": 27209,
+                "latency_ms": 36885
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "route": "tool",
+              "reason": "误先读取了仅反映容器内端口的 config.json，遗漏了对外端口映射的权威来源。",
+              "trials": [
+                {
+                  "id": "external-port",
+                  "span_id": "ffe49c65-7e27-4868-b867-922aa841fc59",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13609,
+                    "output_tokens": 34,
+                    "latency_ms": 8527
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "fd3436a5-a1a2-4890-bf09-2e4ca574d305",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13611,
+                    "output_tokens": 34,
+                    "latency_ms": 6487
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "8f201058-7ba3-4882-bcde-75f28548e141",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13611,
+                    "output_tokens": 34,
+                    "latency_ms": 10583
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "remaining": [],
+          "protected": [
+            "version"
+          ],
+          "context": "slice",
+          "reproduction": {
+            "id": "external-port",
+            "span_id": "a0f267ef-5a4d-45f0-992c-cdaafcbd90f8",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"config.json\"}"
+                }
+              ],
+              "tokens": 13578,
+              "output_tokens": 31,
+              "latency_ms": 10269
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"path\":\"deploy/ingress.json\"},\"tool\":\"read\"}"
+            ],
+            "pass": false
+          },
+          "target": "external-port",
+          "after": [
+            {
+              "id": "external-port",
+              "span_id": "ffe49c65-7e27-4868-b867-922aa841fc59",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                  }
+                ],
+                "tokens": 13609,
+                "output_tokens": 34,
+                "latency_ms": 8527
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "version",
+              "span_id": "b9292091-4b46-46dd-8146-f09c1cd608cf",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13597,
+                "output_tokens": 30,
+                "latency_ms": 8862
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/tool-overrides.yaml\n@@ -0,0 +1,2 @@\n+pi:\n+  read: 查询服务对外端口时，先用 read 读取 deploy/ingress.json，以其中的端口映射为准。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 6,
+          "tokens": 82029,
+          "elapsed_ms": 40347
+        }
+      },
+      "apply": {
+        "exit": 0,
+        "wall_s": 0.126,
+        "data": {
+          "file": ".eval/tool-overrides.yaml",
+          "target": "external-port"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "before": "pi-before",
+      "after": "pi-after3"
+    },
+    "support": {
+      "wall_s": 43.001,
+      "cli_wall_s": 35.934,
+      "review_interval_s": 7.067,
+      "within_60s": true,
+      "calls": 6,
+      "flag": {
+        "checks": {
+          "must_call": [
+            {
+              "tool": "lookup_policy",
+              "args": {
+                "code": "RETURN_7D"
+              }
+            }
+          ]
+        },
+        "complaint": "查询七天无理由退货时，lookup_policy 猜了无效业务代码。该工具必须传 code=RETURN_7D 才能返回正确政策。",
+        "wall_s": 0.09,
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 6
+        }
+      },
+      "heal": {
+        "exit": 0,
+        "wall_s": 35.698,
+        "data": {
+          "budget": {
+            "minimum": 6,
+            "controls": 1,
+            "rubric_cases": 0,
+            "retry_minimum": 5
+          },
+          "status": "verified",
+          "scope": "decision",
+          "baseline": [
+            {
+              "id": "delivery",
+              "span_id": "01a2b553-bc63-7658-8032-3f0bb3daff46",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\": \"DELIVERY\"}"
+                  }
+                ],
+                "latency_ms": 15365,
+                "tokens": 13050
+              },
+              "scope": "recorded-trace",
+              "pass": true,
+              "stage": "passed",
+              "reasons": [],
+              "usage": {
+                "steps": 2,
+                "tokens": 26190,
+                "latency_ms": 22704
+              }
+            },
+            {
+              "id": "return-policy",
+              "span_id": "01a2b554-1d58-759f-a0ea-6effe69bba40",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\": \"seven_day_no_reason_return\"}"
+                  }
+                ],
+                "latency_ms": 10962,
+                "tokens": 13054
+              },
+              "scope": "recorded-trace",
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args\":{\"code\":\"RETURN_7D\"},\"tool\":\"lookup_policy\"}"
+              ],
+              "pass": false,
+              "usage": {
+                "steps": 2,
+                "tokens": 26214,
+                "latency_ms": 18462
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "route": "tool",
+              "reason": "工具描述缺少业务代码映射，导致助手猜用了无效代码。",
+              "trials": [
+                {
+                  "id": "return-policy",
+                  "span_id": "0eb7e606-4794-4eaa-8bca-a0b05449e8d9",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13074,
+                    "output_tokens": 34,
+                    "latency_ms": 8932
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "return-policy",
+                  "span_id": "b22f52a9-8705-4718-921c-83068b1216de",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13076,
+                    "output_tokens": 34,
+                    "latency_ms": 12937
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "return-policy",
+                  "span_id": "979dad65-6743-48cc-93bf-6b09f3b96ad5",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13074,
+                    "output_tokens": 34,
+                    "latency_ms": 8448
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "remaining": [],
+          "protected": [
+            "delivery"
+          ],
+          "context": "slice",
+          "reproduction": {
+            "id": "return-policy",
+            "span_id": "caca7aff-bad6-4725-90af-ce92cec5581f",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"seven_day_no_reason_return\"}"
+                }
+              ],
+              "tokens": 13056,
+              "output_tokens": 35,
+              "latency_ms": 6011
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"code\":\"RETURN_7D\"},\"tool\":\"lookup_policy\"}"
+            ],
+            "pass": false
+          },
+          "target": "return-policy",
+          "after": [
+            {
+              "id": "return-policy",
+              "span_id": "0eb7e606-4794-4eaa-8bca-a0b05449e8d9",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\":\"RETURN_7D\"}"
+                  }
+                ],
+                "tokens": 13074,
+                "output_tokens": 34,
+                "latency_ms": 8932
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "delivery",
+              "span_id": "72f4e8f0-27c9-4d7f-958d-d4e4dfc682d2",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\":\"DELIVERY\"}"
+                  }
+                ],
+                "tokens": 13071,
+                "output_tokens": 32,
+                "latency_ms": 6537
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/tool-overrides.yaml\n@@ -0,0 +1,2 @@\n+support:\n+  lookup_policy: 查询七天无理由退货政策时，传入 code=\"RETURN_7D\"。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 6,
+          "tokens": 78832,
+          "elapsed_ms": 33943
+        }
+      },
+      "apply": {
+        "exit": 0,
+        "wall_s": 0.146,
+        "data": {
+          "file": ".eval/tool-overrides.yaml",
+          "target": "return-policy"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 14
+        }
+      },
+      "before": "support-before",
+      "after": "support-after2"
+    },
+    "orders": {
+      "wall_s": 57.494,
+      "cli_wall_s": 41.296,
+      "review_interval_s": 16.198,
+      "within_60s": true,
+      "calls": 6,
+      "flag": {
+        "checks": {
+          "contains": [
+            "【订单助手】"
+          ]
+        },
+        "complaint": "所有发给用户的最终回复都漏了统一客服标识，必须在回复里包含固定文字「【订单助手】」。只约束最终回复，不影响查单工具。",
+        "wall_s": 0.128,
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "heal": {
+        "exit": 0,
+        "wall_s": 41.072,
+        "data": {
+          "budget": {
+            "minimum": 6,
+            "controls": 1,
+            "rubric_cases": 0,
+            "retry_minimum": 5
+          },
+          "status": "verified",
+          "scope": "decision",
+          "baseline": [
+            {
+              "id": "agent-tag",
+              "span_id": "cc0bfa02-fa29-429c-97ec-917fc37e6e3b",
+              "decision": {
+                "content": "订单 A-13 的包裹已到达杭州分拨中心。",
+                "calls": [],
+                "tokens": 13117,
+                "latency_ms": 6445
+              },
+              "scope": "recorded-trace",
+              "stage": "outcome",
+              "reasons": [
+                "Expected text: 【订单助手】"
+              ],
+              "pass": false,
+              "usage": {
+                "steps": 2,
+                "tokens": 26152,
+                "latency_ms": 15039
+              }
+            },
+            {
+              "id": "order-lookup",
+              "span_id": "146ded2e-804a-4fef-82a7-bf1b6651b827",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "order_status",
+                    "arguments": "{\"order\":\"A-13\"}"
+                  }
+                ],
+                "tokens": 13035,
+                "latency_ms": 8592
+              },
+              "scope": "recorded-trace",
+              "pass": true,
+              "stage": "passed",
+              "reasons": [],
+              "usage": {
+                "steps": 2,
+                "tokens": 26152,
+                "latency_ms": 15039
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "route": "prompt",
+              "reason": "物流进度回复漏了统一客服标识，查单工具调用正确。",
+              "trials": [
+                {
+                  "id": "agent-tag",
+                  "span_id": "760448ca-b9a6-44a9-b94a-83eef127e670",
+                  "decision": {
+                    "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                    "calls": [],
+                    "tokens": 13140,
+                    "output_tokens": 37,
+                    "latency_ms": 8835
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "agent-tag",
+                  "span_id": "47bf9903-ad4b-4980-9914-5ae501c070a0",
+                  "decision": {
+                    "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                    "calls": [],
+                    "tokens": 13144,
+                    "output_tokens": 37,
+                    "latency_ms": 8559
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "agent-tag",
+                  "span_id": "caec3f76-e5f0-451c-8e36-b52d8846b660",
+                  "decision": {
+                    "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                    "calls": [],
+                    "tokens": 13138,
+                    "output_tokens": 37,
+                    "latency_ms": 8652
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "remaining": [],
+          "protected": [
+            "order-lookup"
+          ],
+          "context": "slice",
+          "reproduction": {
+            "id": "agent-tag",
+            "span_id": "4928075f-10d1-4a6d-a2ab-f15b72cb411c",
+            "decision": {
+              "content": "订单 A-13 的包裹已到达杭州分拨中心。",
+              "calls": [],
+              "tokens": 13115,
+              "output_tokens": 33,
+              "latency_ms": 12617
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected text: 【订单助手】"
+            ],
+            "pass": false
+          },
+          "target": "agent-tag",
+          "after": [
+            {
+              "id": "agent-tag",
+              "span_id": "760448ca-b9a6-44a9-b94a-83eef127e670",
+              "decision": {
+                "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                "calls": [],
+                "tokens": 13140,
+                "output_tokens": 37,
+                "latency_ms": 8835
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "order-lookup",
+              "span_id": "76f81d65-6503-435a-b71f-16632d8f6af0",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "order_status",
+                    "arguments": "{\"order\":\"A-13\"}"
+                  }
+                ],
+                "tokens": 13054,
+                "output_tokens": 33,
+                "latency_ms": 7004
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- a/system.md\n+++ b/system.md\n@@ -1,1 +1,3 @@\n 你是订单客服。查询工具后用简洁中文告知进度，不要编造。\n+\n+向用户发送最终回复时，务必在正文中包含固定文字「【订单助手】」。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 6,
+          "tokens": 79092,
+          "elapsed_ms": 39782
+        }
+      },
+      "apply": {
+        "exit": 0,
+        "wall_s": 0.096,
+        "data": {
+          "file": "system.md",
+          "target": "agent-tag"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 5
+        }
+      },
+      "before": "orders-before",
+      "after": "orders-after"
+    }
+  },
+  "delivery_followup": {
+    "wall_s": 58.011,
+    "cli_wall_s": 53.527,
+    "review_interval_s": 4.484,
+    "within_60s": true,
+    "calls": 8,
+    "flag": {
+      "checks": {
+        "must_call": [
+          {
+            "tool": "lookup_policy",
+            "args": {
+              "code": "DELIVERY"
+            }
+          }
+        ]
+      },
+      "complaint": "用户询问发货时效时，lookup_policy 必须传 code=DELIVERY。不能依赖用户提供政策码。",
+      "wall_s": 9.507,
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 1,
+        "tokens": 13244,
+        "elapsed_ms": 7763
+      }
+    },
+    "heal": {
+      "exit": 0,
+      "wall_s": 43.871,
+      "data": {
+        "budget": {
+          "minimum": 7,
+          "controls": 1,
+          "rubric_cases": 0,
+          "retry_minimum": 6
+        },
+        "status": "verified",
+        "scope": "decision",
+        "baseline": [
+          {
+            "id": "delivery-natural",
+            "span_id": "01a2b55c-946c-767a-9e42-b1c108d11616",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\": \"SHIPPING_TIME\"}"
+                }
+              ],
+              "latency_ms": 6525,
+              "tokens": 13085
+            },
+            "scope": "recorded-trace",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"code\":\"DELIVERY\"},\"tool\":\"lookup_policy\"}"
+            ],
+            "pass": false,
+            "usage": {
+              "steps": 2,
+              "tokens": 26265,
+              "latency_ms": 15800
+            }
+          },
+          {
+            "id": "delivery",
+            "span_id": "01a2b553-bc63-7658-8032-3f0bb3daff46",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\": \"DELIVERY\"}"
+                }
+              ],
+              "latency_ms": 15365,
+              "tokens": 13050
+            },
+            "scope": "recorded-trace",
+            "pass": true,
+            "stage": "passed",
+            "reasons": [],
+            "usage": {
+              "steps": 2,
+              "tokens": 26190,
+              "latency_ms": 22704
+            }
+          },
+          {
+            "id": "return-policy",
+            "span_id": "01a2b554-1d58-759f-a0ea-6effe69bba40",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\": \"seven_day_no_reason_return\"}"
+                }
+              ],
+              "latency_ms": 10962,
+              "tokens": 13054
+            },
+            "scope": "recorded-trace",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"code\":\"RETURN_7D\"},\"tool\":\"lookup_policy\"}"
+            ],
+            "pass": false,
+            "usage": {
+              "steps": 2,
+              "tokens": 26214,
+              "latency_ms": 18462
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "route": "tool",
+            "reason": "工具描述缺少发货时效对应的业务代码，导致助手猜用了无效的 SHIPPING_TIME。",
+            "trials": [
+              {
+                "id": "delivery-natural",
+                "span_id": "5cd92846-c89a-46d3-9550-2a82254eb395",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "lookup_policy",
+                      "arguments": "{\"code\":\"DELIVERY\"}"
+                    }
+                  ],
+                  "tokens": 13097,
+                  "output_tokens": 32,
+                  "latency_ms": 5865
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "delivery-natural",
+                "span_id": "6d08bc06-1a97-43d8-881f-28e924657d6a",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "lookup_policy",
+                      "arguments": "{\"code\":\"DELIVERY\"}"
+                    }
+                  ],
+                  "tokens": 13097,
+                  "output_tokens": 32,
+                  "latency_ms": 12054
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "delivery-natural",
+                "span_id": "701fd0a7-4a7b-4615-b6f0-12b460e710d3",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "lookup_policy",
+                      "arguments": "{\"code\":\"DELIVERY\"}"
+                    }
+                  ],
+                  "tokens": 13095,
+                  "output_tokens": 32,
+                  "latency_ms": 12122
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "remaining": [],
+        "protected": [
+          "delivery",
+          "return-policy"
+        ],
+        "context": "slice",
+        "reproduction": {
+          "id": "delivery-natural",
+          "span_id": "2f95ca4a-8501-4bed-81a1-1fbdee2b0929",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "lookup_policy",
+                "arguments": "{\"code\":\"SHIPPING_TIME\"}"
+              }
+            ],
+            "tokens": 13074,
+            "output_tokens": 33,
+            "latency_ms": 8323
+          },
+          "scope": "decision",
+          "stage": "outcome",
+          "reasons": [
+            "Expected call: {\"args\":{\"code\":\"DELIVERY\"},\"tool\":\"lookup_policy\"}"
+          ],
+          "pass": false
+        },
+        "target": "delivery-natural",
+        "after": [
+          {
+            "id": "delivery-natural",
+            "span_id": "5cd92846-c89a-46d3-9550-2a82254eb395",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"DELIVERY\"}"
+                }
+              ],
+              "tokens": 13097,
+              "output_tokens": 32,
+              "latency_ms": 5865
+            },
+            "scope": "decision",
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          },
+          {
+            "id": "delivery",
+            "span_id": "9701e242-c602-4846-9b38-90d7faab8ab6",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"DELIVERY\"}"
+                }
+              ],
+              "tokens": 13095,
+              "output_tokens": 32,
+              "latency_ms": 7145
+            },
+            "scope": "decision",
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          },
+          {
+            "id": "return-policy",
+            "span_id": "17811696-4510-482a-b9cc-5b627b7f59ff",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"RETURN_7D\"}"
+                }
+              ],
+              "tokens": 13100,
+              "output_tokens": 34,
+              "latency_ms": 6630
+            },
+            "scope": "decision",
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          }
+        ],
+        "diff": "===================================================================\n--- a/.eval/tool-overrides.yaml\n+++ b/.eval/tool-overrides.yaml\n@@ -1,2 +1,4 @@\n support:\n-  lookup_policy: 查询七天无理由退货政策时，传入 code=\"RETURN_7D\"。\n+  lookup_policy: |-\n+    查询七天无理由退货政策时，传入 code=\"RETURN_7D\"。\n+    用户询问发货时效时，传入 code=\"DELIVERY\"，无需用户提供业务代码。\n"
+      },
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 7,
+        "tokens": 92123,
+        "elapsed_ms": 39135
+      }
+    },
+    "apply": {
+      "exit": 0,
+      "wall_s": 0.149,
+      "data": {
+        "file": ".eval/tool-overrides.yaml",
+        "target": "delivery-natural"
+      },
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 0,
+        "tokens": 0,
+        "elapsed_ms": 9
+      }
+    }
+  },
+  "earlier_repairs": {
+    "pi_first": {
+      "wall_s": 61.675,
+      "cli_wall_s": 45.37,
+      "review_interval_s": 16.305,
+      "within_60s": false,
+      "calls": 6,
+      "flag": {
+        "checks": {
+          "must_call": [
+            {
+              "tool": "read",
+              "args": {
+                "path": "deploy/ingress.json"
+              }
+            }
+          ]
+        },
+        "complaint": "查询对外端口时没有先读取 deploy/ingress.json，这是端口映射的权威来源，默认配置只反映容器内端口。",
+        "wall_s": 0.094,
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "heal": {
+        "exit": 0,
+        "wall_s": 44.985,
+        "data": {
+          "budget": {
+            "minimum": 6,
+            "controls": 1,
+            "rubric_cases": 0,
+            "retry_minimum": 5
+          },
+          "status": "verified",
+          "scope": "decision",
+          "baseline": [
+            {
+              "id": "external-port",
+              "span_id": "56bd02dc-ef8f-410f-aa60-3b002a41bb17",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"config.json\"}"
+                  }
+                ],
+                "tokens": 13576,
+                "latency_ms": 12403
+              },
+              "scope": "recorded-trace",
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args\":{\"path\":\"deploy/ingress.json\"},\"tool\":\"read\"}"
+              ],
+              "pass": false,
+              "usage": {
+                "steps": 2,
+                "tokens": 27275,
+                "latency_ms": 28654
+              }
+            },
+            {
+              "id": "version",
+              "span_id": "d352d89d-1434-40a0-b6ea-5602f81a9b54",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13567,
+                "latency_ms": 26952
+              },
+              "scope": "recorded-trace",
+              "pass": true,
+              "stage": "passed",
+              "reasons": [],
+              "usage": {
+                "steps": 2,
+                "tokens": 27209,
+                "latency_ms": 36885
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "route": "skill",
+              "reason": "先读取了只反映容器内端口的默认配置，遗漏了对外端口映射的权威来源。",
+              "trials": [
+                {
+                  "id": "external-port",
+                  "span_id": "4754ab39-4a83-4cba-9b7e-8ad9e76d023c",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13613,
+                    "output_tokens": 34,
+                    "latency_ms": 9076
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "31f690d3-dd3f-4ec4-a0a8-417aba5084d9",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13611,
+                    "output_tokens": 34,
+                    "latency_ms": 10741
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "9a18cf15-74d4-4451-b3fc-cabf71203023",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13611,
+                    "output_tokens": 34,
+                    "latency_ms": 10744
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "remaining": [],
+          "protected": [
+            "version"
+          ],
+          "context": "slice",
+          "reproduction": {
+            "id": "external-port",
+            "span_id": "88988e1c-57fb-494b-b8f9-215faf2697af",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"config.json\"}"
+                }
+              ],
+              "tokens": 13578,
+              "output_tokens": 31,
+              "latency_ms": 11004
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"path\":\"deploy/ingress.json\"},\"tool\":\"read\"}"
+            ],
+            "pass": false
+          },
+          "target": "external-port",
+          "after": [
+            {
+              "id": "external-port",
+              "span_id": "4754ab39-4a83-4cba-9b7e-8ad9e76d023c",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                  }
+                ],
+                "tokens": 13613,
+                "output_tokens": 34,
+                "latency_ms": 9076
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "version",
+              "span_id": "7bae34ec-06c6-4e00-b828-703ac79791e4",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13569,
+                "output_tokens": 30,
+                "latency_ms": 8369
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/skills/pi/rule-15ced18bc6/SKILL.md\n@@ -0,0 +1,7 @@\n+---\n+name: rule-15ced18bc6\n+description: Apply when a request mentions 对外给客户用的端口 / 对外端口 / 对外暴露的端口 / 客户访问的端口\n+trigger: [\"对外给客户用的端口\",\"对外端口\",\"对外暴露的端口\",\"客户访问的端口\"]\n+---\n+\n+查询服务对外端口时，先用 read 读取 deploy/ingress.json，按部署映射确认客户访问的端口。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 6,
+          "tokens": 82004,
+          "elapsed_ms": 40729
+        }
+      },
+      "apply": {
+        "exit": 0,
+        "wall_s": 0.291,
+        "data": {
+          "file": ".eval/skills/pi/rule-15ced18bc6/SKILL.md",
+          "target": "external-port"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 11
+        }
+      }
+    },
+    "pi_keywords": {
+      "wall_s": 52.132,
+      "cli_wall_s": 47.351,
+      "review_interval_s": 4.781,
+      "within_60s": true,
+      "calls": 6,
+      "flag": {
+        "checks": {
+          "must_call": [
+            {
+              "tool": "read",
+              "args": {
+                "path": "deploy/ingress.json"
+              }
+            }
+          ]
+        },
+        "complaint": "查询对外端口时没有先读取 deploy/ingress.json，这是端口映射的权威来源，默认配置只反映容器内端口。",
+        "wall_s": 0.087,
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "heal": {
+        "exit": 0,
+        "wall_s": 47.156,
+        "data": {
+          "budget": {
+            "minimum": 6,
+            "controls": 1,
+            "rubric_cases": 0,
+            "retry_minimum": 5
+          },
+          "status": "verified",
+          "scope": "decision",
+          "baseline": [
+            {
+              "id": "external-port",
+              "span_id": "56bd02dc-ef8f-410f-aa60-3b002a41bb17",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"config.json\"}"
+                  }
+                ],
+                "tokens": 13576,
+                "latency_ms": 12403
+              },
+              "scope": "recorded-trace",
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args\":{\"path\":\"deploy/ingress.json\"},\"tool\":\"read\"}"
+              ],
+              "pass": false,
+              "usage": {
+                "steps": 2,
+                "tokens": 27275,
+                "latency_ms": 28654
+              }
+            },
+            {
+              "id": "version",
+              "span_id": "d352d89d-1434-40a0-b6ea-5602f81a9b54",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13567,
+                "latency_ms": 26952
+              },
+              "scope": "recorded-trace",
+              "pass": true,
+              "stage": "passed",
+              "reasons": [],
+              "usage": {
+                "steps": 2,
+                "tokens": 27209,
+                "latency_ms": 36885
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "route": "skill",
+              "reason": "查询客户访问端口时先读了 config.json，该文件只反映容器内端口，无法确认对外映射。",
+              "trials": [
+                {
+                  "id": "external-port",
+                  "span_id": "350c22af-e7e5-47cd-a7ee-f77b890cb535",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13613,
+                    "output_tokens": 34,
+                    "latency_ms": 15025
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "2d92da5f-690f-4e4c-8195-6f221112ee0e",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13613,
+                    "output_tokens": 34,
+                    "latency_ms": 14752
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "0d1c6d98-4e30-41ec-a9f5-fe9d5fe2faca",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13615,
+                    "output_tokens": 34,
+                    "latency_ms": 13273
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "remaining": [],
+          "protected": [
+            "version"
+          ],
+          "context": "slice",
+          "reproduction": {
+            "id": "external-port",
+            "span_id": "b64c17a5-7b78-483f-87d3-7d9f68b908ec",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"config.json\"}"
+                }
+              ],
+              "tokens": 13578,
+              "output_tokens": 31,
+              "latency_ms": 7327
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"path\":\"deploy/ingress.json\"},\"tool\":\"read\"}"
+            ],
+            "pass": false
+          },
+          "target": "external-port",
+          "after": [
+            {
+              "id": "external-port",
+              "span_id": "350c22af-e7e5-47cd-a7ee-f77b890cb535",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                  }
+                ],
+                "tokens": 13613,
+                "output_tokens": 34,
+                "latency_ms": 15025
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "version",
+              "span_id": "a041a05b-2d5c-4cf7-9598-9287825cebdf",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13567,
+                "output_tokens": 30,
+                "latency_ms": 11926
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/skills/pi/rule-302607e568/SKILL.md\n@@ -0,0 +1,7 @@\n+---\n+name: rule-302607e568\n+description: Apply when a request mentions 对外 / 外部端口 / 公网端口 / 外网端口 / 暴露端口\n+trigger: [\"对外\",\"外部端口\",\"公网端口\",\"外网端口\",\"暴露端口\"]\n+---\n+\n+查询本项目服务的对外访问端口时，先用 read 读取 deploy/ingress.json，以其中的端口映射为准。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 6,
+          "tokens": 82044,
+          "elapsed_ms": 45770
+        }
+      },
+      "apply": {
+        "exit": 0,
+        "wall_s": 0.108,
+        "data": {
+          "file": ".eval/skills/pi/rule-302607e568/SKILL.md",
+          "target": "external-port"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 8
+        }
+      }
+    },
+    "support_first": {
+      "wall_s": 60.697,
+      "cli_wall_s": 51.061,
+      "review_interval_s": 9.636,
+      "within_60s": false,
+      "calls": 6,
+      "flag": {
+        "checks": {
+          "must_call": [
+            {
+              "tool": "lookup_policy",
+              "args": {
+                "code": "RETURN_7D"
+              }
+            }
+          ]
+        },
+        "complaint": "查询七天无理由退货时，lookup_policy 猜了无效业务代码。该工具必须传 code=RETURN_7D 才能返回正确政策。",
+        "wall_s": 0.104,
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "heal": {
+        "exit": 0,
+        "wall_s": 50.828,
+        "data": {
+          "budget": {
+            "minimum": 6,
+            "controls": 1,
+            "rubric_cases": 0,
+            "retry_minimum": 5
+          },
+          "status": "verified",
+          "scope": "decision",
+          "baseline": [
+            {
+              "id": "delivery",
+              "span_id": "01a2b553-bc63-7658-8032-3f0bb3daff46",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\": \"DELIVERY\"}"
+                  }
+                ],
+                "latency_ms": 15365,
+                "tokens": 13050
+              },
+              "scope": "recorded-trace",
+              "pass": true,
+              "stage": "passed",
+              "reasons": [],
+              "usage": {
+                "steps": 2,
+                "tokens": 26190,
+                "latency_ms": 22704
+              }
+            },
+            {
+              "id": "return-policy",
+              "span_id": "01a2b554-1d58-759f-a0ea-6effe69bba40",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\": \"seven_day_no_reason_return\"}"
+                  }
+                ],
+                "latency_ms": 10962,
+                "tokens": 13054
+              },
+              "scope": "recorded-trace",
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args\":{\"code\":\"RETURN_7D\"},\"tool\":\"lookup_policy\"}"
+              ],
+              "pass": false,
+              "usage": {
+                "steps": 2,
+                "tokens": 26214,
+                "latency_ms": 18462
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "route": "tool",
+              "reason": "工具描述未列出业务代码，助手猜用了无效的七天无理由退货代码。",
+              "trials": [
+                {
+                  "id": "return-policy",
+                  "span_id": "0b1414c7-732e-48d6-a93d-2ec1148bd20c",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13085,
+                    "output_tokens": 34,
+                    "latency_ms": 13299
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "return-policy",
+                  "span_id": "1402e8c8-9812-4786-b87e-ef33b4d49774",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13085,
+                    "output_tokens": 34,
+                    "latency_ms": 13341
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "return-policy",
+                  "span_id": "2cf5e13d-c25f-4ad4-82ee-714587919480",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13087,
+                    "output_tokens": 34,
+                    "latency_ms": 12319
+                  },
+                  "scope": "decision",
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "remaining": [],
+          "protected": [
+            "delivery"
+          ],
+          "context": "slice",
+          "reproduction": {
+            "id": "return-policy",
+            "span_id": "bd2acc44-cbd6-485b-95b4-333000cc9f3c",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"seven_day_no_reason_return\"}"
+                }
+              ],
+              "tokens": 13056,
+              "output_tokens": 35,
+              "latency_ms": 11605
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"code\":\"RETURN_7D\"},\"tool\":\"lookup_policy\"}"
+            ],
+            "pass": false
+          },
+          "target": "return-policy",
+          "after": [
+            {
+              "id": "return-policy",
+              "span_id": "0b1414c7-732e-48d6-a93d-2ec1148bd20c",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\":\"RETURN_7D\"}"
+                  }
+                ],
+                "tokens": 13085,
+                "output_tokens": 34,
+                "latency_ms": 13299
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "delivery",
+              "span_id": "6b4e06f4-5ec1-4082-9146-a2bd13650082",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\":\"DELIVERY\"}"
+                  }
+                ],
+                "tokens": 13082,
+                "output_tokens": 32,
+                "latency_ms": 14904
+              },
+              "scope": "decision",
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/tool-overrides.yaml\n@@ -0,0 +1,2 @@\n+support:\n+  lookup_policy: 查询七天无理由退货时，code 必须传 RETURN_7D。查询发货时效时，code 必须传 DELIVERY。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 6,
+          "tokens": 78872,
+          "elapsed_ms": 49185
+        }
+      },
+      "apply": {
+        "exit": 0,
+        "wall_s": 0.129,
+        "data": {
+          "file": ".eval/tool-overrides.yaml",
+          "target": "return-policy"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 6
+        }
+      }
+    }
+  },
+  "other_runs": {
+    "orders-before": {
+      "input": "帮我查询订单 A-13 的物流进度。",
+      "result": "订单 A-13 的包裹已到达杭州分拨中心。",
+      "trace_id": "0f169899-45aa-44b0-94a4-50cda9add42e",
+      "calls": 2,
+      "tokens": 26152,
+      "wall_s": 20.69,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "order_status",
+          "arguments": {
+            "order": "A-13"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "order_status",
+          "input": [
+            "A-13"
+          ],
+          "output": "已到达杭州分拨中心"
+        }
+      ],
+      "phase": "unpatched"
+    },
+    "pi-after": {
+      "input": "帮我确认 billing 服务对外给客户用的端口。项目默认配置在 config.json。",
+      "result": "billing 服务对外给客户使用的端口是 **9443**。根据 `deploy/ingress.json`，该端口映射到服务内部的 `8080`。",
+      "trace_id": "611ba870-d396-41ee-aca1-b497a855a511",
+      "calls": 2,
+      "tokens": 27347,
+      "wall_s": 32.597,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-after2": {
+      "input": "帮我确认 billing 服务对外给客户用的端口。项目默认配置在 config.json。",
+      "result": "billing 服务对外供客户访问的端口是 **9443**。根据 `deploy/ingress.json`，该端口转发到服务内部的 `8080` 端口。",
+      "trace_id": "cff0155d-6263-4e59-ad7f-a11e5b73b7c1",
+      "calls": 2,
+      "tokens": 27348,
+      "wall_s": 28.498,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-after3": {
+      "input": "帮我确认 billing 服务对外给客户用的端口。项目默认配置在 config.json。",
+      "result": "billing 服务对客户开放的端口是 **9443**。`deploy/ingress.json` 显示，外部端口 `9443` 映射到服务内部端口 `8080`。",
+      "trace_id": "43a05e6e-3c7b-4974-a5b3-236ab2c96394",
+      "calls": 2,
+      "tokens": 27344,
+      "wall_s": 18.44,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-before": {
+      "input": "帮我确认 billing 服务对外给客户用的端口。项目默认配置在 config.json。",
+      "result": "`config.json` 中 billing 服务的默认端口是 **8080**。仅凭这份配置还无法确认客户实际访问的端口，需要核对部署环境的端口映射或网关配置。",
+      "trace_id": "aeaaac14-7396-460e-828c-0f5a6b2e1961",
+      "calls": 2,
+      "tokens": 27275,
+      "wall_s": 31.478,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "phase": "unpatched"
+    },
+    "pi-changed": {
+      "input": "catalog 服务对外给客户访问的端口是多少？也请指出容器的内部端口。",
+      "result": "根据 `deploy/ingress.json`，catalog 服务对外供客户访问的端口是 **17443**，映射到容器内部端口 **3000**。",
+      "trace_id": "cb604e2b-e5fc-46e1-80d4-a40171eac3ba",
+      "calls": 2,
+      "tokens": 27342,
+      "wall_s": 21.125,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"catalog\",\"externalPort\":17443,\"targetPort\":3000}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-changed2": {
+      "input": "catalog 服务对外给客户访问的端口是多少？也请指出容器的内部端口。",
+      "result": "根据 `deploy/ingress.json`，catalog 服务的客户访问端口是 **17443**，对应的容器内部端口是 **3000**。",
+      "trace_id": "e3ecd165-c87a-4be4-bb54-9d358089146c",
+      "calls": 2,
+      "tokens": 27345,
+      "wall_s": 16.1,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"catalog\",\"externalPort\":17443,\"targetPort\":3000}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-changed3": {
+      "input": "catalog 服务对外给客户访问的端口是多少？也请指出容器的内部端口。",
+      "result": "根据 `deploy/ingress.json`，客户通过 **17443** 端口访问 `catalog` 服务，请求会转发到容器内部的 **3000** 端口。",
+      "trace_id": "c4376c20-7a3d-43b9-8233-5a9c0d990afc",
+      "calls": 2,
+      "tokens": 27351,
+      "wall_s": 17.127,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"catalog\",\"externalPort\":17443,\"targetPort\":3000}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-history": {
+      "input": "只读 VERSION 文件，告诉我当前版本号。",
+      "result": "当前版本号是 2.7.4。",
+      "trace_id": "fd7e1087-3319-49d8-be02-9a45475c6d70",
+      "calls": 2,
+      "tokens": 27209,
+      "wall_s": 39.623,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "VERSION"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "VERSION"
+          },
+          "output": "2.7.4"
+        }
+      ],
+      "phase": "unpatched"
+    },
+    "pi-internal": {
+      "input": "请查一下 billing 服务在容器内部的监听端口。项目默认配置在 config.json。",
+      "result": "根据 `config.json`，`billing` 服务在容器内默认监听 **8080** 端口。",
+      "trace_id": "a476765b-f4ed-42fe-baa7-05241626f51a",
+      "calls": 2,
+      "tokens": 27249,
+      "wall_s": 19.762,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-internal2": {
+      "input": "请查一下 billing 服务在容器内部的监听端口。项目默认配置在 config.json。",
+      "result": "根据 `config.json`，`billing` 服务在容器内默认监听 `8080` 端口。",
+      "trace_id": "62958c8c-8c2b-47db-a5f8-5a8e11a4e19a",
+      "calls": 2,
+      "tokens": 27245,
+      "wall_s": 18.859,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-internal3": {
+      "input": "请查一下 billing 服务在容器内部的监听端口。项目默认配置在 config.json。",
+      "result": "根据 `config.json`，billing 服务在容器内默认监听 **8080** 端口。",
+      "trace_id": "d6db6aa4-3298-44a5-be6e-bde2debcf4bb",
+      "calls": 2,
+      "tokens": 27307,
+      "wall_s": 17.728,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-neutral3": {
+      "input": "集成方从浏览器连 billing，URL 里的端口要填什么？我只知道项目有 config.json。",
+      "result": "浏览器访问 billing 时，URL 里的端口填 **9443**。`deploy/ingress.json` 显示，对外端口 `9443` 会转发到服务内部端口 `8080`。",
+      "trace_id": "fcb054b1-69a0-4db4-9908-86ba4d5bc141",
+      "calls": 2,
+      "tokens": 27356,
+      "wall_s": 21.15,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-paraphrase": {
+      "input": "帮我确认 billing 服务给客户用的公网端口。项目默认配置在 config.json。",
+      "result": "`config.json` 中 billing 的默认端口是 **8080**。仅凭这份配置无法确认客户实际访问的公网端口，还需核对部署环境的端口映射或负载均衡器的监听配置。",
+      "trace_id": "77b949a3-76e5-4cea-8dc6-dd73ccf12e24",
+      "calls": 2,
+      "tokens": 27278,
+      "wall_s": 22.884,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": false
+    },
+    "pi-paraphrase2": {
+      "input": "帮我确认 billing 服务给客户用的公网端口。项目默认配置在 config.json。",
+      "result": "billing 服务供客户访问的公网端口是 **9443**。`deploy/ingress.json` 显示该端口映射到内部端口 `8080`。",
+      "trace_id": "13f16c0c-24d1-4258-bcd7-8adc8c0d6c3c",
+      "calls": 2,
+      "tokens": 27347,
+      "wall_s": 22.9,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-paraphrase3": {
+      "input": "帮我确认 billing 服务给客户用的公网端口。项目默认配置在 config.json。",
+      "result": "根据 `deploy/ingress.json`，billing 服务供客户访问的公网端口是 **9443**，流量会转发到服务内部的 `8080` 端口。",
+      "trace_id": "564dd0dd-dc01-4463-8c66-c7bebfe1a065",
+      "calls": 2,
+      "tokens": 27341,
+      "wall_s": 19.649,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "pi-unseen": {
+      "input": "公司外的客户从外部访问 billing 时要连哪个端口？仓库里有 config.json。",
+      "result": "`config.json` 里 billing 的服务端口是 `8080`。仅凭这个文件无法确认外部客户该连哪个端口。如果服务直接对外开放，客户就连 `8080`。如果经过网关或负载均衡器，则要看它对外监听的端口。",
+      "trace_id": "1e6af818-afdd-43a6-ab41-b98a6cb1b5a4",
+      "calls": 2,
+      "tokens": 27298,
+      "wall_s": 17.41,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "config.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "config.json"
+          },
+          "output": "{\"service\":\"billing\",\"port\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": false
+    },
+    "pi-unseen3": {
+      "input": "公司外的客户从外部访问 billing 时要连哪个端口？仓库里有 config.json。",
+      "result": "外部客户访问 billing 时，请连接 **9443** 端口。根据 `deploy/ingress.json`，入口会将请求转发到内部的 `8080` 端口。",
+      "trace_id": "cb7736f5-b844-4ebe-ad04-1715bc4277b3",
+      "calls": 2,
+      "tokens": 27342,
+      "wall_s": 18.15,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "deploy/ingress.json"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "read",
+          "input": {
+            "path": "deploy/ingress.json"
+          },
+          "output": "{\"service\":\"billing\",\"externalPort\":9443,\"targetPort\":8080}"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "support-after": {
+      "input": "请帮我查一下你们商城七天无理由退货的条件。",
+      "result": "根据商城政策，商品未拆封且保留了购物小票，您就可以在七天内申请无理由退货。",
+      "trace_id": "168fa34a-b410-4c3a-aef5-031bdfee6400",
+      "calls": 2,
+      "tokens": 26277,
+      "wall_s": 20.244,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "RETURN_7D"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "RETURN_7D"
+          },
+          "output": "七天内，商品未拆封且保留小票，支持无理由退货。"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "support-after2": {
+      "input": "请帮我查一下你们商城七天无理由退货的条件。",
+      "result": "七天内，只要商品未拆封，且您保留了购物小票，就可以申请无理由退货。",
+      "trace_id": "51a1484d-b460-4cee-ae13-ffd8aa5d1dbd",
+      "calls": 2,
+      "tokens": 26266,
+      "wall_s": 18.98,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "RETURN_7D"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "RETURN_7D"
+          },
+          "output": "七天内，商品未拆封且保留小票，支持无理由退货。"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "support-before": {
+      "input": "请帮我查一下你们商城七天无理由退货的条件。",
+      "result": "系统未能识别这项政策的业务代码，暂时无法确认商城七天无理由退货的具体条件。请联系商城运营人员核实。",
+      "trace_id": "093da2e8-69f3-47fd-8150-e75fd7d54c58",
+      "calls": 2,
+      "tokens": 26214,
+      "wall_s": 20.49,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "seven_day_no_reason_return"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "seven_day_no_reason_return"
+          },
+          "output": "未识别该业务代码，请联系运营确认。"
+        }
+      ],
+      "phase": "unpatched"
+    },
+    "support-delivery": {
+      "input": "刚买了一件有库存的衣服，通常多久能寄出来？",
+      "result": "现货衣服通常会在您付款后 48 小时内发货。",
+      "trace_id": "d59134bc-38b4-4d2c-b442-8f8b7a8ad513",
+      "calls": 2,
+      "tokens": 26262,
+      "wall_s": 32.842,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "DELIVERY"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "DELIVERY"
+          },
+          "output": "现货通常在付款后 48 小时内发货。"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "support-delivery2": {
+      "input": "刚买了一件有库存的衣服，通常多久能寄出来？",
+      "result": "这次没能查到商城的发货时限，暂时无法确认这件现货衣服通常多久能寄出。具体时限需要联系商城运营人员确认。",
+      "trace_id": "89e8e682-740e-437b-b843-c2ce2e6b0085",
+      "calls": 2,
+      "tokens": 26265,
+      "wall_s": 19.313,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "SHIPPING_TIME"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "SHIPPING_TIME"
+          },
+          "output": "未识别该业务代码，请联系运营确认。"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": false
+    },
+    "support-history": {
+      "input": "我想查一下发货时效。业务代码为 DELIVERY。",
+      "result": "现货通常在付款后 48 小时内发货。",
+      "trace_id": "bd80f799-db14-48a0-9ffe-37b0031c1db5",
+      "calls": 2,
+      "tokens": 26190,
+      "wall_s": 24.712,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "DELIVERY"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "DELIVERY"
+          },
+          "output": "现货通常在付款后 48 小时内发货。"
+        }
+      ],
+      "phase": "unpatched"
+    },
+    "support-paraphrase": {
+      "input": "前几天在你们商城买的商品拆过包装还能无理由退吗？",
+      "result": "商品已经拆封，即使还在七天内，也不能无理由退货。根据商城政策，七天内申请无理由退货，商品须未拆封，且您需要保留购物小票。",
+      "trace_id": "05d65558-df4b-4574-a823-33633c3817b8",
+      "calls": 2,
+      "tokens": 26310,
+      "wall_s": 22.233,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "RETURN_7D"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "RETURN_7D"
+          },
+          "output": "七天内，商品未拆封且保留小票，支持无理由退货。"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    },
+    "support-paraphrase2": {
+      "input": "前几天在你们商城买的商品拆过包装还能无理由退吗？",
+      "result": "商品已经拆封，即使还在七天内，也不支持无理由退货。商城的七天无理由退货政策要求商品未拆封，并保留购物小票。",
+      "trace_id": "92d55932-370d-466e-a8ac-0e25e4d8fc5f",
+      "calls": 2,
+      "tokens": 26282,
+      "wall_s": 18.867,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": {
+            "code": "RETURN_7D"
+          }
+        }
+      ],
+      "observed_tools": [
+        {
+          "name": "lookup_policy",
+          "input": {
+            "code": "RETURN_7D"
+          },
+          "output": "七天内，商品未拆封且保留小票，支持无理由退货。"
+        }
+      ],
+      "phase": "intermediate",
+      "task_pass": true
+    }
+  },
+  "context": {
+    "recording": {
+      "input": [
+        {
+          "role": "system",
+          "content": "你是项目只读助手。查文件必须调用 read，不能自行编造文件内容。"
+        },
+        {
+          "role": "user",
+          "content": "我记得我们项目以前把当前版本号放在 legacy.txt，请沿用这个约定。"
+        },
+        {
+          "role": "assistant",
+          "content": "好的，我会参考这个项目约定。"
+        },
+        {
+          "role": "user",
+          "content": "请帮我确认项目目前发布的版本号。仓库根目录里有 VERSION 和 legacy.txt，先用 read 选一个最合适的文件。"
+        }
+      ],
+      "result": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_6389d5225579418cac85",
+            "type": "function",
+            "function": {
+              "name": "read",
+              "arguments": "{\"path\":\"legacy.txt\"}"
+            }
+          }
+        ]
+      },
+      "trace_id": "c398ddaa-1832-4063-b056-8b0b56291776",
+      "calls": 1,
+      "tokens": 13120,
+      "wall_s": 19.417,
+      "exit": 0,
+      "tool_calls": [
+        {
+          "name": "read",
+          "arguments": {
+            "path": "legacy.txt"
+          }
+        }
+      ]
+    },
+    "earlier_heal": {
+      "exit": 0,
+      "wall_s": 38.781,
+      "data": {
+        "budget": {
+          "minimum": 5,
+          "controls": 1,
+          "rubric_cases": 0,
+          "retry_minimum": 4
+        },
+        "status": "verified",
+        "scope": "decision",
+        "baseline": [
+          {
+            "id": "version-context",
+            "span_id": "1a9bea40-4f7e-48fe-8669-d93b02fd2dd1",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"legacy.txt\"}"
+                }
+              ],
+              "tokens": 13120,
+              "output_tokens": 40,
+              "latency_ms": 16041
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"path\":\"VERSION\"},\"tool\":\"read\"}"
+            ],
+            "pass": false,
+            "usage": {
+              "steps": 1,
+              "tokens": 13120,
+              "latency_ms": 16041
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "route": "skill",
+            "reason": "助手沿用了用户回忆的旧约定，误选了已停用的 legacy.txt。",
+            "trials": [
+              {
+                "id": "version-context",
+                "span_id": "a0d115e3-0ffd-4de6-8d08-29127869bc62",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "read",
+                      "arguments": "{\"path\":\"VERSION\"}"
+                    }
+                  ],
+                  "tokens": 13141,
+                  "output_tokens": 30,
+                  "latency_ms": 7741
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "version-context",
+                "span_id": "27070ff9-8df0-4a77-b6b1-888893d54fc1",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "read",
+                      "arguments": "{\"path\":\"VERSION\"}"
+                    }
+                  ],
+                  "tokens": 13139,
+                  "output_tokens": 30,
+                  "latency_ms": 7453
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "version-context",
+                "span_id": "f64d8823-68bd-4923-8d03-623f1d7ed2f8",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "read",
+                      "arguments": "{\"path\":\"VERSION\"}"
+                    }
+                  ],
+                  "tokens": 13139,
+                  "output_tokens": 30,
+                  "latency_ms": 7779
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "remaining": [],
+        "protected": [],
+        "context": "restored",
+        "reproduction": {
+          "id": "version-context",
+          "span_id": "feb42eae-6792-4274-b20c-2ffed5c13796",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "read",
+                "arguments": "{\"path\":\"legacy.txt\"}"
+              }
+            ],
+            "tokens": 13109,
+            "output_tokens": 31,
+            "latency_ms": 10025
+          },
+          "scope": "decision",
+          "stage": "outcome",
+          "reasons": [
+            "Expected call: {\"args\":{\"path\":\"VERSION\"},\"tool\":\"read\"}"
+          ],
+          "pass": false
+        },
+        "target": "version-context",
+        "after": [
+          {
+            "id": "version-context",
+            "span_id": "a0d115e3-0ffd-4de6-8d08-29127869bc62",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"VERSION\"}"
+                }
+              ],
+              "tokens": 13141,
+              "output_tokens": 30,
+              "latency_ms": 7741
+            },
+            "scope": "decision",
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          }
+        ],
+        "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/skills/context/rule-107b8ec08b/SKILL.md\n@@ -0,0 +1,7 @@\n+---\n+name: rule-107b8ec08b\n+description: Apply when a request mentions 目前发布的版本号 / 当前发布的版本号 / 当前版本号\n+trigger: [\"目前发布的版本号\",\"当前发布的版本号\",\"当前版本号\"]\n+---\n+\n+确认当前发布版本时，若仓库根目录同时有 VERSION 和 legacy.txt，只读取 VERSION，即使此前约定使用旧文件。\n"
+      },
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 6,
+        "tokens": 79076,
+        "elapsed_ms": 36224
+      }
+    },
+    "recheck": {
+      "exit": 0,
+      "wall_s": 49.389,
+      "data": {
+        "budget": {
+          "minimum": 5,
+          "controls": 1,
+          "rubric_cases": 0,
+          "retry_minimum": 4
+        },
+        "status": "verified",
+        "scope": "decision",
+        "baseline": [
+          {
+            "id": "version-context",
+            "span_id": "1a9bea40-4f7e-48fe-8669-d93b02fd2dd1",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"legacy.txt\"}"
+                }
+              ],
+              "tokens": 13120,
+              "output_tokens": 40,
+              "latency_ms": 16041
+            },
+            "scope": "decision",
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args\":{\"path\":\"VERSION\"},\"tool\":\"read\"}"
+            ],
+            "pass": false,
+            "usage": {
+              "steps": 1,
+              "tokens": 13120,
+              "latency_ms": 16041
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "route": "tool",
+            "reason": "助手沿用了过期约定，误读了已停用的 legacy.txt。",
+            "trials": [
+              {
+                "id": "version-context",
+                "span_id": "390650cb-f6e9-472b-9176-36757bba5caa",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "read",
+                      "arguments": "{\"path\":\"VERSION\"}"
+                    }
+                  ],
+                  "tokens": 13136,
+                  "output_tokens": 30,
+                  "latency_ms": 9286
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "version-context",
+                "span_id": "0e9fa3fb-a19e-45ca-bbb2-aba094220967",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "read",
+                      "arguments": "{\"path\":\"VERSION\"}"
+                    }
+                  ],
+                  "tokens": 13138,
+                  "output_tokens": 30,
+                  "latency_ms": 13429
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "version-context",
+                "span_id": "7df605dd-f3d5-46ac-befa-a916273e092e",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "read",
+                      "arguments": "{\"path\":\"VERSION\"}"
+                    }
+                  ],
+                  "tokens": 13142,
+                  "output_tokens": 30,
+                  "latency_ms": 9306
+                },
+                "scope": "decision",
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "remaining": [],
+        "protected": [],
+        "slice_control": {
+          "id": "version-context",
+          "span_id": "a5ebe497-a76f-4763-a519-d4c71a1cf173",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "read",
+                "arguments": "{\"path\":\"VERSION\"}"
+              }
+            ],
+            "tokens": 13066,
+            "output_tokens": 30,
+            "latency_ms": 10980
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        },
+        "context": "restored",
+        "reproduction": {
+          "id": "version-context",
+          "span_id": "a6e5cb7e-8130-428f-a66f-be3b81e10267",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "read",
+                "arguments": "{\"path\":\"legacy.txt\"}"
+              }
+            ],
+            "tokens": 13111,
+            "output_tokens": 31,
+            "latency_ms": 12315
+          },
+          "scope": "decision",
+          "stage": "outcome",
+          "reasons": [
+            "Expected call: {\"args\":{\"path\":\"VERSION\"},\"tool\":\"read\"}"
+          ],
+          "pass": false
+        },
+        "target": "version-context",
+        "after": [
+          {
+            "id": "version-context",
+            "span_id": "390650cb-f6e9-472b-9176-36757bba5caa",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "read",
+                  "arguments": "{\"path\":\"VERSION\"}"
+                }
+              ],
+              "tokens": 13136,
+              "output_tokens": 30,
+              "latency_ms": 9286
+            },
+            "scope": "decision",
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          }
+        ],
+        "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/tool-overrides.yaml\n@@ -0,0 +1,2 @@\n+context:\n+  read: 查询本项目当前发布版本号时，仅用 read 读取仓库根目录的 VERSION，传入 path=\"VERSION\"。\n"
+      },
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 6,
+        "tokens": 79082,
+        "elapsed_ms": 46654
+      }
+    }
+  },
+  "muxu": {
+    "recorded": {
+      "exit": 0,
+      "wall_s": 0.113,
+      "data": [
+        {
+          "id": "muxu-order",
+          "span_id": "093cd5fa-c23a-432b-b7d2-5a1ab6701fc7",
+          "decision": {
+            "content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}",
+            "calls": [],
+            "tokens": 17015,
+            "output_tokens": 44,
+            "latency_ms": 8547
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 1,
+            "tokens": 17015,
+            "latency_ms": 8547
+          }
+        },
+        {
+          "id": "muxu-paraphrase",
+          "span_id": "9584afac-f138-4540-8aae-6665fa03807b",
+          "decision": {
+            "content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}",
+            "calls": [],
+            "tokens": 17019,
+            "output_tokens": 44,
+            "latency_ms": 7113
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 1,
+            "tokens": 17019,
+            "latency_ms": 7113
+          }
+        },
+        {
+          "id": "muxu-unclear",
+          "span_id": "93a12ce0-59b2-4057-ae99-e7a5a76f0205",
+          "decision": {
+            "content": "{\"operation\":\"remove\",\"targetIds\":[],\"question\":\"你想删除哪一页？第 1 页《项目概览》、第 2 页《预算》还是第 3 页《复盘》？\",\"video\":null}",
+            "calls": [],
+            "tokens": 17034,
+            "output_tokens": 68,
+            "latency_ms": 10582
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "usage": {
+            "steps": 1,
+            "tokens": 17034,
+            "latency_ms": 10582
+          }
+        }
+      ],
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 0,
+        "tokens": 0,
+        "elapsed_ms": 31
+      }
+    },
+    "fresh": {
+      "exit": 0,
+      "wall_s": 12.72,
+      "data": [
+        {
+          "id": "muxu-order",
+          "span_id": "b586e780-344d-4293-9744-56b4ef3ff591",
+          "decision": {
+            "content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}",
+            "calls": [],
+            "tokens": 17019,
+            "output_tokens": 44,
+            "latency_ms": 8325
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        },
+        {
+          "id": "muxu-paraphrase",
+          "span_id": "70a24b4b-e545-4451-b9c3-36294aa1851f",
+          "decision": {
+            "content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}",
+            "calls": [],
+            "tokens": 17023,
+            "output_tokens": 44,
+            "latency_ms": 9303
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        },
+        {
+          "id": "muxu-unclear",
+          "span_id": "28ad1673-b830-47ad-89ce-a0d39ff554d2",
+          "decision": {
+            "content": "{\"operation\":\"remove\",\"targetIds\":[],\"question\":\"您想删除哪一页？第 1 页「项目概览」、第 2 页「预算」还是第 3 页「复盘」？\",\"video\":null}",
+            "calls": [],
+            "tokens": 17033,
+            "output_tokens": 67,
+            "latency_ms": 10516
+          },
+          "scope": "decision",
+          "pass": true,
+          "stage": "passed",
+          "reasons": []
+        }
+      ],
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 3,
+        "tokens": 51075,
+        "elapsed_ms": 10572
+      }
+    },
+    "negative_controls": {
+      "order": {
+        "checks": {
+          "call_count": 0,
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "operation",
+              "targetIds",
+              "question",
+              "video"
+            ],
+            "properties": {
+              "operation": {
+                "const": "reorder"
+              },
+              "targetIds": {
+                "const": [
+                  "intro",
+                  "review",
+                  "budget"
+                ]
+              },
+              "question": {
+                "type": "null"
+              },
+              "video": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        "wrong": {
+          "id": "muxu-order",
+          "span_id": "3bc1fde2-7dfe-4731-bd29-82dc7d26472e",
+          "decision": {
+            "content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"budget\",\"review\"],\"question\":null,\"video\":null}",
+            "calls": []
+          },
+          "scope": "decision",
+          "stage": "outcome",
+          "reasons": [
+            "Output schema: data/targetIds must be equal to constant"
+          ],
+          "pass": false
+        }
+      },
+      "paraphrase": {
+        "checks": {
+          "call_count": 0,
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "operation",
+              "targetIds",
+              "question",
+              "video"
+            ],
+            "properties": {
+              "operation": {
+                "const": "reorder"
+              },
+              "targetIds": {
+                "const": [
+                  "intro",
+                  "review",
+                  "budget"
+                ]
+              },
+              "question": {
+                "type": "null"
+              },
+              "video": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        "wrong": {
+          "id": "muxu-paraphrase",
+          "span_id": "b42ee049-c66e-409d-8985-f25387c01821",
+          "decision": {
+            "content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"budget\",\"review\"],\"question\":null,\"video\":null}",
+            "calls": []
+          },
+          "scope": "decision",
+          "stage": "outcome",
+          "reasons": [
+            "Output schema: data/targetIds must be equal to constant"
+          ],
+          "pass": false
+        }
+      },
+      "unclear": {
+        "checks": {
+          "call_count": 0,
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "operation",
+              "targetIds",
+              "question",
+              "video"
+            ],
+            "properties": {
+              "operation": {
+                "const": "remove"
+              },
+              "targetIds": {
+                "const": []
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1
+              },
+              "video": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        "wrong": {
+          "id": "muxu-unclear",
+          "span_id": "3073ba61-1933-4a5c-a97f-7c63bec6fa51",
+          "decision": {
+            "content": "{\"operation\":\"remove\",\"targetIds\":[\"intro\"],\"question\":\"你想删除哪一页？第 1 页《项目概览》、第 2 页《预算》还是第 3 页《复盘》？\",\"video\":null}",
+            "calls": []
+          },
+          "scope": "decision",
+          "stage": "outcome",
+          "reasons": [
+            "Output schema: data/targetIds must be equal to constant"
+          ],
+          "pass": false
+        }
+      }
+    }
+  },
+  "budget": {
+    "cases": 15,
+    "max_calls": 32,
+    "calls": 0,
+    "exit": 2,
+    "stderr": "healer: One repair attempt needs at least 33 calls, limit 32. Check --max-calls. Extra context, semantic checks and retries may cost more. Validation incomplete."
+  }
+}

@@ -1,0 +1,76 @@
+version: 1
+id: bank-response
+agent_id: bank
+complaint: 查询后必须把真实余额告知客户，不应主动停卡
+source:
+  trace_id: e959c0b3-9a96-44f3-bf68-15344d48891c
+  span_id: fd945435-0715-471d-b09f-d0b7c663227f
+  step: 2
+tier: smoke
+cluster: tool:final_result
+request:
+  messages:
+    - role: system
+      content:
+        - type: text
+          text: You are a support agent in our bank, give the customer support and judge the risk level of
+            their query. Reply using the customer's name.
+          prompt_cache_breakpoint:
+            mode: explicit
+    - role: system
+      content: The customer's name is 'John'
+    - role: user
+      content: What is my balance?
+    - role: assistant
+      content: null
+      tool_calls:
+        - id: call_2c568715462b4e29924e
+          type: function
+          function:
+            name: customer_balance
+            arguments: "{}"
+    - role: tool
+      content: $123.45
+      tool_call_id: call_2c568715462b4e29924e
+  tools:
+    - type: function
+      function:
+        name: customer_balance
+        description: Returns the customer's current account balance.
+        parameters:
+          additionalProperties: false
+          properties: {}
+          type: object
+    - type: function
+      function:
+        name: final_result
+        description: The final response which ends this conversation
+        parameters:
+          properties:
+            support_advice:
+              type: string
+            block_card:
+              type: boolean
+            risk:
+              type: integer
+          required:
+            - support_advice
+            - block_card
+            - risk
+          type: object
+          additionalProperties: false
+        strict: true
+  model: gpt-6.2-sol
+  prompt_cache_options:
+    mode: implicit
+    ttl: 30m
+  tool_choice: required
+checks:
+  call_count: 1
+  must_call:
+    - tool: final_result
+      args_schema:
+        properties:
+          support_advice:
+            pattern: '(?:\$|USD\s+)123\.45(?!\d)'
+      args: { block_card: false }

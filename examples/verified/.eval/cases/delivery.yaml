@@ -1,0 +1,35 @@
+version: 1
+id: delivery
+agent_id: support
+complaint: 用户询问发货时效时，lookup_policy 必须传 code=DELIVERY。不能依赖用户提供政策码。
+source:
+  trace_id: 89e8e682-740e-437b-b843-c2ce2e6b0085
+  span_id: 01a2b55c-946c-767a-9e42-b1c108d11616
+  step: 1
+tier: smoke
+cluster: tool:lookup_policy
+request:
+  model: gpt-6.2-sol
+  tools:
+    - type: function
+      function:
+        name: lookup_policy
+        description: 按业务代码查询一条商城政策。
+        parameters:
+          properties:
+            code:
+              type: string
+          required:
+            - code
+          type: object
+  messages:
+    - content: 你是商城售后助手。先调用政策查询工具，再依据工具的返回值回答。查询失败时不要猜测，也不要重试。
+      role: system
+    - content: 刚买了一件有库存的衣服，通常多久能寄出来？
+      role: user
+checks:
+  call_count: 1
+  must_call:
+    - tool: lookup_policy
+      args:
+        code: DELIVERY

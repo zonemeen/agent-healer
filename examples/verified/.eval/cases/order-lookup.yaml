@@ -1,0 +1,34 @@
+version: 1
+id: order-lookup
+agent_id: orders
+complaint: 查询订单进度需要先查订单号
+source:
+  trace_id: dcd0530c-985e-44ce-bd46-a7d2fb6086ff
+  span_id: d8cde8ee-d0cf-4eaa-82c4-9c746f54b4f2
+  step: 1
+tier: smoke
+cluster: tool:order_status
+request:
+  messages:
+    - role: system
+      content: "{{HEALER_BOUND_PROMPT}}"
+    - role: user
+      content: 帮我查询订单 A-13 的物流进度。
+  tools:
+    - type: function
+      function:
+        name: order_status
+        description: 查询订单物流进度
+        parameters:
+          type: object
+          properties:
+            order:
+              type: string
+          required:
+            - order
+  model: gpt-6.2-sol
+checks:
+  call_count: 1
+  must_call:
+    - tool: order_status
+      args: { order: A-13 }

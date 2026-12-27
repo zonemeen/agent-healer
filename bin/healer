@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import { main } from "../dist/cli.js";
+import { clean } from "../dist/privacy.js";
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  console.error("healer:", clean(String(error.message), process.env.HEALER_ROOT || process.cwd()));
+  process.exitCode = 2;
+}

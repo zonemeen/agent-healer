@@ -1,0 +1,10 @@
+model: gpt-6.2-sol
+effort: high
+max_calls: 32
+timeout_ms: 120000
+max_steps: 30
+max_tokens: 60000
+max_latency_ms: 120000
+deny_tools: []
+prompts:
+  orders: system.md

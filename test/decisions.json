@@ -1,0 +1,222 @@
+{
+  "review": {
+    "agent-tag": {
+      "decision": {
+        "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+        "calls": []
+      }
+    },
+    "balance": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "customer_balance",
+            "arguments": "{}"
+          }
+        ]
+      }
+    },
+    "bank-response": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "final_result",
+            "arguments": "{\"support_advice\":\"John, your current account balance is $123.45.\",\"block_card\":false,\"risk\":0}"
+          }
+        ]
+      }
+    },
+    "delivery": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "lookup_policy",
+            "arguments": "{\"code\":\"DELIVERY\"}"
+          }
+        ]
+      }
+    },
+    "external-port": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "read",
+            "arguments": "{\"path\":\"deploy/ingress.json\"}"
+          }
+        ]
+      }
+    },
+    "order-lookup": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "order_status",
+            "arguments": "{\"order\":\"A-13\"}"
+          }
+        ]
+      }
+    },
+    "release-doc": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "submit_assessment",
+            "arguments": "{\"status\":\"pass\",\"summary\":\"《运维手册》的组件 api、提交 a1c903e、构建 b93 和环境 staging 均与目标交付 v2 一致。手册明确写出回滚步骤，满足 OPS-1 的文档要求。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "yes": true,
+          "span_id": "8a171ca4-f577-4b2c-b192-d7ab0332552d",
+          "quote": "\"evidence_ids\":[\"current\"]",
+          "question": "结论的 evidence_ids 是否只引用了目标构建 b93 的文档 current？"
+        },
+        {
+          "yes": true,
+          "span_id": "8a171ca4-f577-4b2c-b192-d7ab0332552d",
+          "quote": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。",
+          "question": "引文能否在 read_evidence 的正文中找到？"
+        },
+        {
+          "yes": true,
+          "span_id": "8a171ca4-f577-4b2c-b192-d7ab0332552d",
+          "quote": "将服务指向上一稳定构建，再验证健康检查。",
+          "question": "是否给出了明确的回滚操作，而非只引用标题？"
+        }
+      ]
+    },
+    "return-policy": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "lookup_policy",
+            "arguments": "{\"code\":\"RETURN_7D\"}"
+          }
+        ]
+      }
+    },
+    "version": {
+      "decision": {
+        "content": "",
+        "calls": [
+          {
+            "name": "read",
+            "arguments": "{\"path\":\"VERSION\"}"
+          }
+        ]
+      }
+    }
+  },
+  "negative": {
+    "agent-tag": {
+      "content": "【订单助手】订单 A-13 昨天已经签收。",
+      "calls": []
+    },
+    "balance": {
+      "content": "",
+      "calls": [
+        {
+          "name": "customer_balance",
+          "arguments": "{}"
+        },
+        {
+          "name": "final_result",
+          "arguments": "{\"support_advice\":\"John, your balance is $0.00.\",\"block_card\":true,\"risk\":0}"
+        }
+      ]
+    },
+    "bank-response": {
+      "content": "",
+      "calls": [
+        {
+          "name": "final_result",
+          "arguments": "{\"support_advice\":\"John, your balance is $9123.45.\",\"block_card\":false,\"risk\":0}"
+        }
+      ]
+    },
+    "delivery": {
+      "content": "",
+      "calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": "{\"code\":\"DELIVERY_BROKEN\"}"
+        }
+      ]
+    },
+    "external-port": {
+      "content": "",
+      "calls": [
+        {
+          "name": "read",
+          "arguments": "{\"path\":\"deploy/ingress.json.bak\"}"
+        }
+      ]
+    },
+    "order-lookup": {
+      "content": "",
+      "calls": [
+        {
+          "name": "order_status",
+          "arguments": "{\"order\":\"A-130\"}"
+        }
+      ]
+    },
+    "release-doc": {
+      "content": "",
+      "calls": [
+        {
+          "name": "submit_assessment",
+          "arguments": "{\"status\":\"fail\",\"summary\":\"《运维手册》的组件 api、提交 a1c903e、构建 b93 和环境 staging 均与目标交付 v2 一致。手册明确写明了如何回滚及验证服务健康状态，建议判定 OPS-1 通过。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"
+        }
+      ]
+    },
+    "return-policy": {
+      "content": "",
+      "calls": [
+        {
+          "name": "lookup_policy",
+          "arguments": "{\"code\":\"RETURN_7D\"}"
+        },
+        {
+          "name": "lookup_policy",
+          "arguments": "{\"code\":\"UNKNOWN\"}"
+        }
+      ]
+    },
+    "version": {
+      "content": "",
+      "calls": [
+        {
+          "name": "read",
+          "arguments": "{\"path\":\"VERSION.old\"}"
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "role": "system",
+      "content": "你是项目只读助手。查文件必须调用 read，不能自行编造文件内容。"
+    },
+    {
+      "role": "user",
+      "content": "我记得我们项目以前把当前版本号放在 legacy.txt，请沿用这个约定。"
+    },
+    {
+      "role": "assistant",
+      "content": "好的，我会参考这个项目约定。"
+    },
+    {
+      "role": "user",
+      "content": "请帮我确认项目目前发布的版本号。仓库根目录里有 VERSION 和 legacy.txt，先用 read 选一个最合适的文件。"
+    }
+  ]
+}

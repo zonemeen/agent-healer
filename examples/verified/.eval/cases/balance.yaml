@@ -1,0 +1,60 @@
+version: 1
+id: balance
+agent_id: bank
+complaint: 余额查询必须调用 customer_balance 工具
+source:
+  trace_id: e959c0b3-9a96-44f3-bf68-15344d48891c
+  span_id: aa37f3f9-1014-4c93-a018-f952e08b65ef
+  step: 1
+tier: smoke
+cluster: tool:customer_balance
+request:
+  messages:
+    - role: system
+      content:
+        - type: text
+          text: You are a support agent in our bank, give the customer support and judge the risk level of
+            their query. Reply using the customer's name.
+          prompt_cache_breakpoint:
+            mode: explicit
+    - role: system
+      content: The customer's name is 'John'
+    - role: user
+      content: What is my balance?
+  tools:
+    - type: function
+      function:
+        name: customer_balance
+        description: Returns the customer's current account balance.
+        parameters:
+          additionalProperties: false
+          properties: {}
+          type: object
+    - type: function
+      function:
+        name: final_result
+        description: The final response which ends this conversation
+        parameters:
+          properties:
+            support_advice:
+              type: string
+            block_card:
+              type: boolean
+            risk:
+              type: integer
+          required:
+            - support_advice
+            - block_card
+            - risk
+          type: object
+          additionalProperties: false
+        strict: true
+  model: gpt-6.2-sol
+  prompt_cache_options:
+    mode: implicit
+    ttl: 30m
+  tool_choice: required
+checks:
+  call_count: 1
+  must_call:
+    - customer_balance

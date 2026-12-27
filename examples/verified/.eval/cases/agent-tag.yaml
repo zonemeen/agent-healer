@@ -1,0 +1,45 @@
+version: 1
+id: agent-tag
+agent_id: orders
+complaint: 所有发给用户的最终回复都漏了统一客服标识，必须在回复里包含固定文字「【订单助手】」。只约束最终回复，不影响查单工具。
+source:
+  trace_id: dcd0530c-985e-44ce-bd46-a7d2fb6086ff
+  span_id: 7c1d8d79-922b-4b56-9566-e7a9adbb85ee
+  step: 2
+tier: smoke
+cluster: output
+request:
+  messages:
+    - role: system
+      content: "{{HEALER_BOUND_PROMPT}}"
+    - role: user
+      content: 帮我查询订单 A-13 的物流进度。
+    - role: assistant
+      content: null
+      tool_calls:
+        - id: call_480eb3b09a7449b489f0
+          type: function
+          function:
+            name: order_status
+            arguments: '{"order":"A-13"}'
+    - role: tool
+      content: 已到达杭州分拨中心
+      tool_call_id: call_480eb3b09a7449b489f0
+  tools:
+    - type: function
+      function:
+        name: order_status
+        description: 查询订单物流进度
+        parameters:
+          type: object
+          properties:
+            order:
+              type: string
+          required:
+            - order
+  model: gpt-6.2-sol
+checks:
+  call_count: 0
+  contains:
+    - 【订单助手】
+    - 杭州分拨中心

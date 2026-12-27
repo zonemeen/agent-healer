@@ -1,0 +1,272 @@
+import { parseArgs } from "node:util";
+import { Store, passedKey } from "./store.js";
+import { id, type Result } from "./protocol.js";
+import { Codex, requireCalls } from "./model.js";
+import { proxy } from "./proxy.js";
+import { flag, calibrate } from "./cases.js";
+import { runCase } from "./judge.js";
+import { heal, apply, batch } from "./heal.js";
+import { clean, scrub } from "./privacy.js";
+
+const help = `Agent Healer 0.1.1  ·  Codex gpt-6.2-sol / high
+
+healer init
+healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
+healer trace [last|trace_id]
+healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME]
+healer test [case_id] [--recorded] [--smoke] [--repeat N]
+healer heal [case_id] [--recorded]
+healer apply
+healer calibrate <case_id> --flip -m "correction"
+
+Optional explicit checks for flag and calibrate
+  --must-call TOOL [--args LITERAL] [--before TOOL]
+  --forbid TOOL  --contains TEXT  --rubric QUESTION (repeatable)
+
+Use --json for structured output. --max-calls N caps Codex requests per command.
+--recorded grades the captured decision. heal rechecks the target live before proposing a change.
+--no-record delegates recording and rule injection to the SDK/extension.
+Without a command, proxy prints the local OpenAI endpoint and ephemeral key.`;
+function positive(value: string | undefined, fallback?: number) {
+  if (value === undefined) return fallback;
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))
+    throw new Error("Expected a positive integer");
+  return Number(value);
+}
+function status(results: Result[]) {
+  return results.filter((r) => r.pass).length + "/" + results.length;
+}
+function resultLine(r: Result) {
+  return (
+    (r.pass ? "PASS " : "FAIL ") +
+    r.id +
+    " [" +
+    r.stage +
+    "] " +
+    r.reasons.join(" · ") +
+    (r.cached ? " (cached)" : "")
+  );
+}
+export async function main(argv: string[]) {
+  const sep = argv.indexOf("--");
+  const command = sep < 0 ? [] : argv.slice(sep + 1);
+  const {
+    positionals: [action, ref, ...extra],
+    values: o,
+  } = parseArgs({
+    args: sep < 0 ? argv : argv.slice(0, sep),
+    allowPositionals: true,
+    options: {
+      help: { type: "boolean", short: "h" },
+      json: { type: "boolean" },
+      smoke: { type: "boolean" },
+      recorded: { type: "boolean" },
+      flip: { type: "boolean" },
+      "no-record": { type: "boolean" },
+      "max-calls": { type: "string" },
+      repeat: { type: "string" },
+      step: { type: "string" },
+      agent: { type: "string" },
+      port: { type: "string" },
+      id: { type: "string" },
+      message: { type: "string", short: "m" },
+      "must-call": { type: "string" },
+      before: { type: "string" },
+      args: { type: "string" },
+      forbid: { type: "string" },
+      contains: { type: "string" },
+      rubric: { type: "string", multiple: true },
+    },
+  });
+  if (o.help || !action || action === "help") {
+    console.log(help);
+    return 0;
+  }
+  if (
+    extra.length ||
+    (command.length && action !== "proxy") ||
+    (ref && ["init", "apply", "proxy"].includes(action))
+  )
+    throw new Error("Unexpected argument. Use healer --help.");
+  if (!["init", "proxy", "trace", "flag", "test", "heal", "apply", "calibrate"].includes(action))
+    throw new Error("Unknown command. Use healer --help.");
+  const store = new Store();
+  const model = new Codex(store.config, positive(o["max-calls"], store.config.max_calls));
+  const start = Date.now();
+  const print = (data: unknown, lines: string[]) => {
+    const stats = {
+      model: store.config.model,
+      effort: store.config.effort,
+      calls: model.calls,
+      tokens: model.tokens,
+      elapsed_ms: Date.now() - start,
+    };
+    if (o.json) console.log(JSON.stringify(scrub({ data, stats }, store.root), null, 2));
+    else {
+      for (const line of lines) console.log(clean(line, store.root));
+      if (stats.calls)
+        console.log(
+          stats.model +
+            " / " +
+            stats.effort +
+            " · " +
+            stats.calls +
+            " calls · " +
+            (stats.elapsed_ms / 1000).toFixed(1) +
+            "s",
+        );
+    }
+  };
+  try {
+    if (action === "init") {
+      print(store.config, [
+        "Ready · .eval/config.yaml · " + store.config.model + " / " + store.config.effort,
+      ]);
+      return 0;
+    }
+    if (action === "proxy") {
+      if (command.length === 0 && sep >= 0) throw new Error("Missing agent command after --");
+      if (command.length === 0 && o["no-record"])
+        throw new Error("--no-record requires an instrumented command");
+      return await proxy(
+        store,
+        model,
+        command,
+        id.parse(o.agent || "main"),
+        positive(o.port, 0),
+        !o["no-record"],
+      );
+    }
+    if (action === "trace") {
+      const spans = store.trace(ref);
+      let step = 0;
+      const lines = spans.map(
+        (s) =>
+          (s.kind === "llm" ? "#" + ++step : "  ") +
+          " " +
+          s.agent_id +
+          " · " +
+          s.source +
+          " · " +
+          s.kind +
+          " " +
+          (s.error ? "failed" : s.response?.calls.map((t) => t.name).join(", ") || s.name || "reply") +
+          " · " +
+          s.span_id,
+      );
+      print(spans, ["Trace " + spans[0].trace_id, ...lines]);
+      return 0;
+    }
+    if (action === "flag" || action === "calibrate") {
+      if (!o.message?.trim()) throw new Error("Describe the behavior with -m");
+      const options = {
+        id: o.id,
+        step: positive(o.step),
+        agent: o.agent,
+        must: o["must-call"],
+        args: o.args,
+        before: o.before,
+        forbid: o.forbid,
+        contains: o.contains,
+        rubric: o.rubric,
+      };
+      const existing = action === "calibrate" && store.cases().find((c) => c.id === ref);
+      if (action === "calibrate" && (!o.flip || !existing))
+        throw new Error('Use calibrate <case_id> --flip -m "correction"');
+      const c = existing
+        ? await calibrate(store, model, existing, o.message, options)
+        : await flag(store, model, ref || "last", o.message, options);
+      print(c, [
+        ".eval/cases/" + c.id + ".yaml · " + c.agent_id + " · step " + c.source.step,
+        JSON.stringify(c.checks),
+        ...([...(c.checks.must_call ?? []), c.checks.must_call_before].some(
+          (t) => typeof t === "object" && t?.args_match,
+        )
+          ? ["Review args_match: substring only. Use args for exact typed fields."]
+          : []),
+      ]);
+      return 0;
+    }
+    if (action === "test") {
+      const cases = store.cases().filter((c) => (!ref || c.id === ref) && (!o.smoke || c.tier === "smoke"));
+      if (!cases.length) throw new Error("No matching cases.");
+      const repeat = positive(o.repeat, 1)!;
+      if (repeat > 1 && o.recorded) throw new Error("Repeated trials require live inference.");
+      if (!o.recorded) requireCalls(model, repeat * cases.length, "Decision replay");
+      const results = await batch(
+        cases.flatMap((c) => Array.from({ length: repeat }, () => c)),
+        (c) => runCase(store, model, c, { recorded: o.recorded, fresh: repeat > 1 }),
+      );
+      const pass = results.every((r) => r.pass);
+      for (const c of cases)
+        if (results.filter((r) => r.id === c.id).every((r) => r.pass)) store.set(passedKey(c), true);
+      print(results, [
+        ...results.map(resultLine),
+        results.every((r) => r.scope === "recorded-trace")
+          ? "Recorded trace checked. Business outcome not verified."
+          : "Decision checks only or incomplete trace. Full task not verified.",
+        status(results) +
+          " passed" +
+          (repeat > 1 ? " · pass^" + repeat + " " + (pass ? "PASS" : "FAIL") : ""),
+      ]);
+      return pass ? 0 : 1;
+    }
+    if (action === "heal") {
+      const report = await heal(store, model, ref, o.recorded);
+      const lines = ["Baseline " + status(report.baseline), ...report.baseline.map(resultLine)];
+      lines.push(
+        "Minimum calls for one repair: " +
+          report.budget.minimum +
+          " (controls: " +
+          report.budget.controls +
+          "). Additional rubric cases: " +
+          report.budget.rubric_cases +
+          ". A retry needs at least " +
+          report.budget.retry_minimum +
+          " more calls.",
+      );
+      lines.push("Scope: one model decision. Task outcome not verified.");
+      if (report.slice_control) lines.push("Live control (slice) " + resultLine(report.slice_control));
+      if (report.reproduction)
+        lines.push("Live control (" + report.context + ") " + resultLine(report.reproduction));
+      for (const a of report.attempts) {
+        lines.push("[" + a.route + "] " + a.reason);
+        if (a.error) lines.push(a.error);
+        if (a.trials.length) lines.push("pass^3 " + status(a.trials));
+        if (a.regressions.length) lines.push("Regressions: " + a.regressions.join(", "));
+      }
+      if (report.diff && report.after) {
+        const count = report.protected.length;
+        lines.push(
+          process.stdout.isTTY
+            ? report.diff
+                .split("\n")
+                .map((l) =>
+                  /^[+-]/.test(l) ? "\x1b[" + (l[0] === "+" ? "32" : "31") + "m" + l + "\x1b[0m" : l,
+                )
+                .join("\n")
+            : report.diff,
+        );
+        lines.push(
+          status(report.baseline) +
+            " → " +
+            status(report.after) +
+            " · " +
+            (count ? "0 regressions / " + count + " previously passing" : "no passing history") +
+            " · run healer apply",
+          report.remaining.length
+            ? "Still failing: " + report.remaining.join(", ")
+            : "All decision checks passed.",
+        );
+      } else
+        lines.push(report.status === "no-failure" ? "No target failure reproduced." : "No verified patch.");
+      print(report, lines);
+      return ["verified", "no-failure"].includes(report.status) ? 0 : 1;
+    }
+    const applied = apply(store);
+    print(applied, ["Applied " + applied.file + " for " + applied.target]);
+    return 0;
+  } finally {
+    store.close();
+  }
+}

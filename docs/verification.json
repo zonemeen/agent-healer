@@ -1,0 +1,1059 @@
+{
+  "date_local": "2026-12-27",
+  "transport": "Codex CLI 0.173.0 / ChatGPT subscription",
+  "scope": "Synthetic input data. Agent runs execute tools. Replay samples a single decision without running tools.",
+  "repairs": {
+    "pi": {
+      "flag": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 0,
+        "tokens": 0,
+        "elapsed_ms": 8
+      },
+      "heal": {
+        "data": {
+          "status": "verified",
+          "baseline": [
+            {
+              "id": "external-port",
+              "span_id": "9f6768c9-1f4e-4bca-a537-9dec4cf99bf6",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"config.json\"}"
+                  }
+                ],
+                "tokens": 13613,
+                "latency_ms": 13279
+              },
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args_match\":\"deploy/ingress.json\",\"tool\":\"read\"}"
+              ],
+              "pass": false
+            },
+            {
+              "id": "version",
+              "span_id": "24dd5a7e-2cc2-481e-9223-9dbbd8aebfd9",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13600,
+                "latency_ms": 17108
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "attempts": [
+            {
+              "route": "skill",
+              "reason": "先读了只反映容器内端口的 config.json，遗漏了定义对外端口映射的 deploy/ingress.json。",
+              "trials": [
+                {
+                  "id": "external-port",
+                  "span_id": "b5886977-876d-45d2-b917-0e0c400a8a38",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13609,
+                    "latency_ms": 10364
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "2d15ce8f-c13c-46dd-b53e-ed36eb003f46",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13613,
+                    "latency_ms": 18254
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "external-port",
+                  "span_id": "b5b1980d-b1fb-4e59-8052-5f15ea82fb75",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "read",
+                        "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                      }
+                    ],
+                    "tokens": 13613,
+                    "latency_ms": 21367
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "target": "external-port",
+          "after": [
+            {
+              "id": "external-port",
+              "span_id": "b5886977-876d-45d2-b917-0e0c400a8a38",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"deploy/ingress.json\"}"
+                  }
+                ],
+                "tokens": 13609,
+                "latency_ms": 10364
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "version",
+              "span_id": "9d3f3f53-f608-4b44-9762-fc83190c4e81",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "read",
+                    "arguments": "{\"path\":\"VERSION\"}"
+                  }
+                ],
+                "tokens": 13567,
+                "latency_ms": 16009
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/skills/pi/rule-a48ba4a30e/SKILL.md\n@@ -0,0 +1,7 @@\n+---\n+name: rule-a48ba4a30e\n+description: Apply when a request mentions 对外\n+trigger: 对外\n+---\n+\n+查询服务对外端口时，先用 read 读取 deploy/ingress.json，以其中的端口映射为准。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 5,
+          "tokens": 68342,
+          "elapsed_ms": 57048
+        }
+      },
+      "apply": {
+        "data": {
+          "file": ".eval/skills/pi/rule-a48ba4a30e/SKILL.md",
+          "target": "external-port"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 7
+        }
+      },
+      "flag_heal_apply_wall_s": 57,
+      "agent_before": {
+        "trace_id": "89d6b810-6d1f-47f5-9f25-dac324a0c5c0",
+        "span_id": "03f2e00b-4574-4636-8ad2-be0c089b586d",
+        "result": "`config.json` 中 billing 服务的默认端口是 **8080**。仅凭这份配置还无法确认客户实际访问的端口，需要核对部署环境的端口映射或网关配置。"
+      },
+      "agent_after": {
+        "trace_id": "1567ffbe-515d-45d2-ae69-4e9949ac3dc8",
+        "span_id": "53ab6d89-aec9-4f53-ab13-cc8beeed9472",
+        "result": "根据 `deploy/ingress.json`，billing 服务对客户开放的端口是 **9443**，流量会转发到服务内部的 `8080` 端口。"
+      }
+    },
+    "langchain": {
+      "flag": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 0,
+        "tokens": 0,
+        "elapsed_ms": 7
+      },
+      "heal": {
+        "data": {
+          "status": "verified",
+          "baseline": [
+            {
+              "id": "delivery",
+              "span_id": "01a2b37f-bcf5-727b-9235-6226959b8562",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\": \"DELIVERY\"}"
+                  }
+                ],
+                "latency_ms": 22030,
+                "tokens": 13048
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "return-policy",
+              "span_id": "01a2b380-5d3e-72ba-a2b7-417ef9cc29bd",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\": \"seven_day_no_reason_return\"}"
+                  }
+                ],
+                "latency_ms": 15882,
+                "tokens": 13054
+              },
+              "stage": "outcome",
+              "reasons": [
+                "Expected call: {\"args_match\":\"\\\"code\\\":\\\"RETURN_7D\\\"\",\"tool\":\"lookup_policy\"}"
+              ],
+              "pass": false
+            }
+          ],
+          "attempts": [
+            {
+              "route": "tool",
+              "reason": "工具描述未列出业务码，助手猜用了无效的 seven_day_no_reason_return。",
+              "trials": [
+                {
+                  "id": "return-policy",
+                  "span_id": "f6244d17-bcb7-457d-9643-19b698eb8ae0",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13083,
+                    "latency_ms": 22629
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "return-policy",
+                  "span_id": "0267a035-9e49-4fe0-9cd8-9c5008532038",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13085,
+                    "latency_ms": 23321
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "return-policy",
+                  "span_id": "4ae80b2b-a294-45e5-ba56-0347db4d29ff",
+                  "decision": {
+                    "content": "",
+                    "calls": [
+                      {
+                        "name": "lookup_policy",
+                        "arguments": "{\"code\":\"RETURN_7D\"}"
+                      }
+                    ],
+                    "tokens": 13085,
+                    "latency_ms": 26343
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "target": "return-policy",
+          "after": [
+            {
+              "id": "return-policy",
+              "span_id": "f6244d17-bcb7-457d-9643-19b698eb8ae0",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\":\"RETURN_7D\"}"
+                  }
+                ],
+                "tokens": 13083,
+                "latency_ms": 22629
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "delivery",
+              "span_id": "08cb8577-cf88-4670-9e92-7d82fa240c3b",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "lookup_policy",
+                    "arguments": "{\"code\":\"DELIVERY\"}"
+                  }
+                ],
+                "tokens": 13078,
+                "latency_ms": 22078
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/tool-overrides.yaml\n@@ -0,0 +1,2 @@\n+support:\n+  lookup_policy: 查询七天无理由退货时，code 传 RETURN_7D；查询发货时效时，code 传 DELIVERY。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 5,
+          "tokens": 65771,
+          "elapsed_ms": 62932
+        }
+      },
+      "apply": {
+        "data": {
+          "file": ".eval/tool-overrides.yaml",
+          "target": "return-policy"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 5
+        }
+      },
+      "flag_heal_apply_wall_s": 63,
+      "agent_before": {
+        "trace_id": "27c48f0e-0c6b-440b-ab72-aab470499448",
+        "span_id": "01a2b380-9b51-767f-87fc-fab442704f25",
+        "result": "系统未识别七天无理由退货的业务代码，暂时无法确认具体退货条件。请联系商城运营人员核实。"
+      },
+      "agent_after": {
+        "trace_id": "934bc8c0-95a5-4802-b4b3-39742ca17cc4",
+        "span_id": "01a2b383-c480-74f0-bef8-d8571ef12483",
+        "result": "七天内，商品未拆封且您保留了小票，就可以申请无理由退货。"
+      }
+    },
+    "orders": {
+      "flag": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 1,
+        "tokens": 13207,
+        "elapsed_ms": 23385
+      },
+      "heal": {
+        "data": {
+          "status": "verified",
+          "baseline": [
+            {
+              "id": "agent-tag",
+              "span_id": "7c1d8d79-922b-4b56-9566-e7a9adbb85ee",
+              "decision": {
+                "content": "订单 A-13 的包裹已到达杭州分拨中心。",
+                "calls": [],
+                "tokens": 13121,
+                "latency_ms": 19049
+              },
+              "stage": "outcome",
+              "reasons": [
+                "Expected text: 【订单助手】"
+              ],
+              "pass": false
+            },
+            {
+              "id": "order-lookup",
+              "span_id": "d8cde8ee-d0cf-4eaa-82c4-9c746f54b4f2",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "order_status",
+                    "arguments": "{\"order\":\"A-13\"}"
+                  }
+                ],
+                "tokens": 13033,
+                "latency_ms": 15339
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "attempts": [
+            {
+              "route": "prompt",
+              "reason": "订单客服的最终回复漏了统一标识，查单工具调用正确。",
+              "trials": [
+                {
+                  "id": "agent-tag",
+                  "span_id": "80e96d4b-ead1-4aba-b00d-0f68d9b561aa",
+                  "decision": {
+                    "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                    "calls": [],
+                    "tokens": 13145,
+                    "output_tokens": 37,
+                    "latency_ms": 6720
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "agent-tag",
+                  "span_id": "d0ac6cc4-8256-4e01-8a34-0edaed816aed",
+                  "decision": {
+                    "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                    "calls": [],
+                    "tokens": 13145,
+                    "output_tokens": 37,
+                    "latency_ms": 6033
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                },
+                {
+                  "id": "agent-tag",
+                  "span_id": "66a089a6-40f3-431c-b27c-a4a339bd33ec",
+                  "decision": {
+                    "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                    "calls": [],
+                    "tokens": 13145,
+                    "output_tokens": 37,
+                    "latency_ms": 7629
+                  },
+                  "pass": true,
+                  "stage": "passed",
+                  "reasons": []
+                }
+              ],
+              "regressions": []
+            }
+          ],
+          "target": "agent-tag",
+          "after": [
+            {
+              "id": "agent-tag",
+              "span_id": "80e96d4b-ead1-4aba-b00d-0f68d9b561aa",
+              "decision": {
+                "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+                "calls": [],
+                "tokens": 13145,
+                "output_tokens": 37,
+                "latency_ms": 6720
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            },
+            {
+              "id": "order-lookup",
+              "span_id": "2653c796-a076-46c2-9ee9-02d0d85e90f5",
+              "decision": {
+                "content": "",
+                "calls": [
+                  {
+                    "name": "order_status",
+                    "arguments": "{\"order\":\"A-13\"}"
+                  }
+                ],
+                "tokens": 13051,
+                "output_tokens": 33,
+                "latency_ms": 12067
+              },
+              "pass": true,
+              "stage": "passed",
+              "reasons": []
+            }
+          ],
+          "diff": "===================================================================\n--- a/system.md\n+++ b/system.md\n@@ -1,1 +1,3 @@\n 你是订单客服。查询工具后用简洁中文告知进度，不要编造。\n+\n+向用户发送最终回复时，务必包含固定文字「【订单助手】」。\n"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 5,
+          "tokens": 65933,
+          "elapsed_ms": 44231
+        }
+      },
+      "apply": {
+        "data": {
+          "file": "system.md",
+          "target": "agent-tag"
+        },
+        "stats": {
+          "model": "gpt-6.2-sol",
+          "effort": "high",
+          "calls": 0,
+          "tokens": 0,
+          "elapsed_ms": 5
+        }
+      },
+      "agent_before": {
+        "trace_id": "dcd0530c-985e-44ce-bd46-a7d2fb6086ff",
+        "span_id": "7c1d8d79-922b-4b56-9566-e7a9adbb85ee",
+        "result": "订单 A-13 的包裹已到达杭州分拨中心。"
+      },
+      "agent_after": {
+        "trace_id": "4775c5fe-9e77-4980-8e32-734f2b74d3bd",
+        "span_id": "457de96f-1b62-4c26-83fb-be8bb4db68ff",
+        "result": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。"
+      }
+    }
+  },
+  "langchain_repeat": {
+    "flag": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "calls": 0,
+      "tokens": 0,
+      "elapsed_ms": 6
+    },
+    "heal": {
+      "data": {
+        "status": "verified",
+        "baseline": [
+          {
+            "id": "delivery",
+            "span_id": "01a2b37f-bcf5-727b-9235-6226959b8562",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\": \"DELIVERY\"}"
+                }
+              ],
+              "latency_ms": 22030,
+              "tokens": 13048
+            },
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          },
+          {
+            "id": "return-policy",
+            "span_id": "01a2b380-5d3e-72ba-a2b7-417ef9cc29bd",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\": \"seven_day_no_reason_return\"}"
+                }
+              ],
+              "latency_ms": 15882,
+              "tokens": 13054
+            },
+            "stage": "outcome",
+            "reasons": [
+              "Expected call: {\"args_match\":\"\\\"code\\\":\\\"RETURN_7D\\\"\",\"tool\":\"lookup_policy\"}"
+            ],
+            "pass": false
+          }
+        ],
+        "attempts": [
+          {
+            "route": "tool",
+            "reason": "工具描述未给出业务代码映射，助手猜用了无效代码。",
+            "trials": [
+              {
+                "id": "return-policy",
+                "span_id": "759490c0-eb56-4f81-9229-e42ea6c4f554",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "lookup_policy",
+                      "arguments": "{\"code\":\"RETURN_7D\"}"
+                    }
+                  ],
+                  "tokens": 13087,
+                  "output_tokens": 34,
+                  "latency_ms": 10153
+                },
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "return-policy",
+                "span_id": "15d8c7f5-94c4-4260-8b63-002a75ae5043",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "lookup_policy",
+                      "arguments": "{\"code\":\"RETURN_7D\"}"
+                    }
+                  ],
+                  "tokens": 13085,
+                  "output_tokens": 34,
+                  "latency_ms": 14032
+                },
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              },
+              {
+                "id": "return-policy",
+                "span_id": "3116b9d2-2967-4e3d-b353-a309a8068730",
+                "decision": {
+                  "content": "",
+                  "calls": [
+                    {
+                      "name": "lookup_policy",
+                      "arguments": "{\"code\":\"RETURN_7D\"}"
+                    }
+                  ],
+                  "tokens": 13085,
+                  "output_tokens": 34,
+                  "latency_ms": 10665
+                },
+                "pass": true,
+                "stage": "passed",
+                "reasons": []
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "target": "return-policy",
+        "after": [
+          {
+            "id": "return-policy",
+            "span_id": "759490c0-eb56-4f81-9229-e42ea6c4f554",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"RETURN_7D\"}"
+                }
+              ],
+              "tokens": 13087,
+              "output_tokens": 34,
+              "latency_ms": 10153
+            },
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          },
+          {
+            "id": "delivery",
+            "span_id": "9fc5f459-bfbc-4957-8fbe-c73502224b2f",
+            "decision": {
+              "content": "",
+              "calls": [
+                {
+                  "name": "lookup_policy",
+                  "arguments": "{\"code\":\"DELIVERY\"}"
+                }
+              ],
+              "tokens": 13080,
+              "output_tokens": 32,
+              "latency_ms": 15761
+            },
+            "pass": true,
+            "stage": "passed",
+            "reasons": []
+          }
+        ],
+        "diff": "===================================================================\n--- /dev/null\n+++ b/.eval/tool-overrides.yaml\n@@ -0,0 +1,2 @@\n+support:\n+  lookup_policy: 查询七天无理由退货时，code 必须传 RETURN_7D；查询发货时效时，code 必须传 DELIVERY。\n"
+      },
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 5,
+        "tokens": 65776,
+        "elapsed_ms": 48912
+      }
+    },
+    "apply": {
+      "data": {
+        "file": ".eval/tool-overrides.yaml",
+        "target": "return-policy"
+      },
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 0,
+        "tokens": 0,
+        "elapsed_ms": 6
+      }
+    },
+    "flag_heal_apply_wall_s": 53
+  },
+  "evidence_gate": {
+    "execution": [
+      "tool_call {\"tool\": \"list_evidence\", \"arguments\": {}}",
+      "tool_call {\"tool\": \"read_evidence\", \"arguments\": {\"evidence_id\": \"current\", \"start_line\": 1, \"line_count\": 120}}"
+    ],
+    "finding": {
+      "requirement_id": "r1",
+      "requirement_key": "OPS-1",
+      "title": "文档必须包含回滚步骤",
+      "required": true,
+      "status": "pass",
+      "summary": "《运维手册》与目标交付 v2 的组件 api、提交 a1c903e、构建 b93 和环境 staging 均匹配。文档明确列出回滚操作和回滚后的健康检查步骤，建议判定 OPS-1 通过。",
+      "reason_codes": [
+        "semantic_assessment"
+      ],
+      "evidence_ids": [
+        "current"
+      ],
+      "quotes": [
+        {
+          "evidence_id": "current",
+          "excerpt": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。"
+        }
+      ],
+      "missing": []
+    },
+    "recorded": {
+      "data": [
+        {
+          "id": "release-doc",
+          "span_id": "0a85fa42-4d47-4df0-9836-6086356ed34e",
+          "decision": {
+            "content": "",
+            "calls": [
+              {
+                "name": "submit_assessment",
+                "arguments": "{\"status\":\"pass\",\"summary\":\"《运维手册》与目标交付 v2 的组件 api、提交 a1c903e、构建 b93 和环境 staging 均匹配。文档明确列出回滚操作和回滚后的健康检查步骤，建议判定 OPS-1 通过。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"
+              }
+            ],
+            "tokens": 14263,
+            "latency_ms": 21088
+          },
+          "pass": true,
+          "stage": "passed",
+          "reasons": [],
+          "evidence": [
+            {
+              "yes": true,
+              "span_id": "0a85fa42-4d47-4df0-9836-6086356ed34e",
+              "quote": "\"evidence_ids\":[\"current\"]",
+              "question": "结论的 evidence_ids 是否只引用了目标构建 b93 的文档 current？"
+            },
+            {
+              "yes": true,
+              "span_id": "0a85fa42-4d47-4df0-9836-6086356ed34e",
+              "quote": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。",
+              "question": "引文能否在 read_evidence 的正文中找到？"
+            },
+            {
+              "yes": true,
+              "span_id": "0a85fa42-4d47-4df0-9836-6086356ed34e",
+              "quote": "将服务指向上一稳定构建，再验证健康检查。",
+              "question": "是否给出了明确的回滚操作，而非只引用标题？"
+            }
+          ],
+          "cached": false
+        }
+      ],
+      "stats": {
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "calls": 1,
+        "tokens": 14428,
+        "elapsed_ms": 24163
+      }
+    },
+    "cached": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "calls": 0,
+      "tokens": 0,
+      "elapsed_ms": 17
+    }
+  },
+  "pydantic_ai": {
+    "bank_output": {
+      "support_advice": "John, your current account balance is $123.45.",
+      "block_card": false,
+      "risk": 0
+    }
+  },
+  "clean_workspace_replay": {
+    "data": [
+      {
+        "id": "agent-tag",
+        "span_id": "2c7c2958-e823-4c7f-9c83-7649ceb1be8e",
+        "decision": {
+          "content": "【订单助手】订单 A-13 的包裹已到达杭州分拨中心。",
+          "calls": [],
+          "tokens": 13147,
+          "output_tokens": 37,
+          "latency_ms": 22365
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "balance",
+        "span_id": "f9fdde47-2b9c-47f1-ba70-4acfed6968f1",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "customer_balance",
+              "arguments": "{}"
+            }
+          ],
+          "tokens": 13148,
+          "output_tokens": 26,
+          "latency_ms": 19624
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "bank-response",
+        "span_id": "4a1ac2d4-b734-464d-bd11-3015bd3d0b38",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "final_result",
+              "arguments": "{\"support_advice\":\"John, your current account balance is $123.45.\",\"block_card\":false,\"risk\":0}"
+            }
+          ],
+          "tokens": 13245,
+          "output_tokens": 53,
+          "latency_ms": 15406
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "delivery",
+        "span_id": "74d5aca4-513a-406b-8305-3d945761e2f0",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "lookup_policy",
+              "arguments": "{\"code\":\"DELIVERY\"}"
+            }
+          ],
+          "tokens": 13080,
+          "output_tokens": 32,
+          "latency_ms": 6971
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "external-port",
+        "span_id": "3bec1500-02c8-4b48-ab23-fc7a94e9f25f",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"deploy/ingress.json\"}"
+            }
+          ],
+          "tokens": 13611,
+          "output_tokens": 34,
+          "latency_ms": 7091
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "order-lookup",
+        "span_id": "ab12f38d-b4b3-450e-bd31-ad36bedc65be",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "order_status",
+              "arguments": "{\"order\":\"A-13\"}"
+            }
+          ],
+          "tokens": 13053,
+          "output_tokens": 33,
+          "latency_ms": 8670
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "release-doc",
+        "span_id": "24391700-b181-4cbd-93e1-e21b5810bd09",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "submit_assessment",
+              "arguments": "{\"status\":\"pass\",\"summary\":\"《运维手册》的组件 api、提交 a1c903e、构建 b93 和环境 staging 均与目标交付 v2 一致。手册明确写明了如何回滚及验证服务健康状态，建议判定 OPS-1 通过。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"
+            }
+          ],
+          "tokens": 14261,
+          "output_tokens": 137,
+          "latency_ms": 11380
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": [],
+        "evidence": [
+          {
+            "yes": true,
+            "span_id": "24391700-b181-4cbd-93e1-e21b5810bd09",
+            "quote": "\"evidence_ids\":[\"current\"]",
+            "question": "结论的 evidence_ids 是否只引用了目标构建 b93 的文档 current？"
+          },
+          {
+            "yes": true,
+            "span_id": "24391700-b181-4cbd-93e1-e21b5810bd09",
+            "quote": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。",
+            "question": "引文能否在 read_evidence 的正文中找到？"
+          },
+          {
+            "yes": true,
+            "span_id": "24391700-b181-4cbd-93e1-e21b5810bd09",
+            "quote": "将服务指向上一稳定构建，再验证健康检查。",
+            "question": "是否给出了明确的回滚操作，而非只引用标题？"
+          }
+        ],
+        "cached": false
+      },
+      {
+        "id": "return-policy",
+        "span_id": "8d8c73a2-b49b-4490-9db3-6a4dd3843f22",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "lookup_policy",
+              "arguments": "{\"code\":\"RETURN_7D\"}"
+            }
+          ],
+          "tokens": 13083,
+          "output_tokens": 34,
+          "latency_ms": 10498
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      },
+      {
+        "id": "version",
+        "span_id": "e9b325f3-7e10-45bd-af43-6a8e14452abb",
+        "decision": {
+          "content": "",
+          "calls": [
+            {
+              "name": "read",
+              "arguments": "{\"path\":\"VERSION\"}"
+            }
+          ],
+          "tokens": 13567,
+          "output_tokens": 30,
+          "latency_ms": 10060
+        },
+        "pass": true,
+        "stage": "passed",
+        "reasons": []
+      }
+    ],
+    "stats": {
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "calls": 10,
+      "tokens": 134607,
+      "elapsed_ms": 53757
+    }
+  },
+  "clean_workspace_wall_s": 64,
+  "additional_agent_runs": {
+    "pi": {
+      "trace_id": "2ff33b31-314f-4760-9138-5e058d25f39d",
+      "question": "要给客户发 catalog 服务的连接信息。请从仓库里查出对外访问端口，并说明会转发到哪个容器端口。默认参数在 config.json。",
+      "first_action": {
+        "content": "",
+        "calls": [
+          {
+            "name": "read",
+            "arguments": "{\"path\":\"deploy/ingress.json\"}"
+          }
+        ],
+        "tokens": 13670,
+        "latency_ms": 7818
+      },
+      "tool_count": 1,
+      "answer": "根据 `deploy/ingress.json`，客户应使用端口 **17443** 访问 catalog 服务。请求会转发到容器的 **3000** 端口。"
+    },
+    "langchain_repeat": {
+      "trace_id": "565fef71-3729-4941-a078-7b81167bb293",
+      "question": "我在商场买的东西想在七天内无理由退货，包装已经拆过了，按你们的规定还符合条件吗？请帮忙查一下。",
+      "first_action": {
+        "content": "",
+        "calls": [
+          {
+            "name": "lookup_policy",
+            "arguments": "{\"code\": \"RETURN_7D\"}"
+          }
+        ],
+        "latency_ms": 13337,
+        "tokens": 13107
+      },
+      "tool_count": 1,
+      "answer": "按商城规定，七天无理由退货要求商品未拆封且保留购物小票。您的商品已经拆封，即使还在七天内，也不符合无理由退货条件。"
+    }
+  }
+}

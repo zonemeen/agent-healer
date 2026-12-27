@@ -1,0 +1,6 @@
+pi:
+  read: 查询服务对外端口时，第一轮只读 deploy/ingress.json，以端口映射为准，不并行读取默认配置。只问内部监听端口时查服务配置。
+support:
+  lookup_policy: |-
+    查询七天无理由退货政策时，传入 code="RETURN_7D"。
+    用户询问发货时效时，传入 code="DELIVERY"，无需用户提供业务代码。

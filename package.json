@@ -1,0 +1,46 @@
+{
+  "name": "agent-healer",
+  "version": "0.1.1",
+  "description": "Local agent decision replay and verified prompt patches",
+  "type": "module",
+  "bin": {
+    "healer": "./bin/healer"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/sdk.d.ts",
+      "import": "./dist/sdk.js"
+    },
+    "./pi": "./dist/pi.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "packageManager": "pnpm@11.9.0",
+  "scripts": {
+    "build": "tsc",
+    "healer": "node --disable-warning=ExperimentalWarning bin/healer",
+    "test": "pnpm run build && node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
+    "test:python": "python3 -m unittest discover -s test -p 'test_*.py'",
+    "check": "tsc --noEmit && prettier --check src test/*.mjs test/live/*.mjs bin examples/*.mjs examples/*.ts",
+    "prepack": "pnpm run build",
+    "demo": "pnpm run build && node --disable-warning=ExperimentalWarning examples/demo.mjs",
+    "replay:live": "pnpm run build && cd examples/verified && node --disable-warning=ExperimentalWarning ../../bin/healer test --max-calls 10"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "diff": "10.0.1",
+    "yaml": "2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "prettier": "^3.10.3",
+    "typescript": "5.9.3"
+  }
+}
