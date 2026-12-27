@@ -153,3 +153,7 @@ pnpm test
 pnpm run test:python
 pnpm demo
 ```
+
+## License
+
+The [MIT License](LICENSE) allows commercial use, modification and distribution of Agent Healer. Keep the copyright and permission notices in all copies or substantial portions of the software.

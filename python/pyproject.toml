@@ -5,6 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "agent-healer"
 version = "0.1.1"
+license = "MIT"
 description = "Record agent and tool calls in Python for replay with the Agent Healer CLI"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6"]

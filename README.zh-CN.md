@@ -153,3 +153,7 @@ pnpm test
 pnpm run test:python
 pnpm demo
 ```
+
+## 许可证
+
+Agent Healer 采用 [MIT 许可证](LICENSE)，允许商用、修改和分发。请在软件的所有副本或实质性部分中保留版权声明和许可声明。
