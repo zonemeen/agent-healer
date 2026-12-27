@@ -1,7 +1,15 @@
 {
   "name": "agent-healer",
   "version": "0.1.1",
-  "description": "Local agent decision replay and verified prompt patches",
+  "description": "Turn AI agent failures into replayable regression tests and verify prompt and tool description changes with Codex.",
+  "homepage": "https://github.com/zonemeen/agent-healer#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zonemeen/agent-healer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zonemeen/agent-healer/issues"
+  },
   "type": "module",
   "bin": {
     "healer": "./bin/healer"
@@ -16,7 +24,8 @@
   "files": [
     "bin",
     "dist",
-    "README.md"
+    "README.md",
+    "README.zh-CN.md"
   ],
   "engines": {
     "node": ">=22.19.0"
