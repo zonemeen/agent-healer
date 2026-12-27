@@ -4,7 +4,15 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { decisionSchema, type Config, type Request, type Inference, type Decision } from "./protocol.js";
+export { textInput } from "./protocol.js";
+import {
+  textInput,
+  decisionSchema,
+  type Config,
+  type Request,
+  type Inference,
+  type Decision,
+} from "./protocol.js";
 
 export function requireCalls(model: Inference, needed: number, purpose: string) {
   const total = (model.calls ?? 0) + needed;
@@ -32,6 +40,9 @@ export function codexEnv() {
   return env;
 }
 
+type Completion = { text: string; tokens?: number; output_tokens?: number };
+const tokenCount = z.int().nonnegative();
+
 // One fresh, read-only inference per sample. Do not reuse an interactive session or its instructions.
 export class Codex implements Inference {
   readonly backend = "codex";
@@ -39,7 +50,7 @@ export class Codex implements Inference {
     return this.config.model;
   }
   calls = 0;
-  tokens = 0;
+  tokens: number | undefined = 0;
   constructor(
     public config: Config,
     public limit = config.max_calls,
@@ -105,73 +116,72 @@ export class Codex implements Inference {
         "-",
       ];
       const start = Date.now();
-      const result = await new Promise<{ text: string; tokens: number; output_tokens: number }>(
-        (resolve, reject) => {
-          const proc = spawn("codex", args, {
-            cwd: work,
-            env: codexEnv(),
-            stdio: ["pipe", "pipe", "pipe"],
-          });
-          // Failed spawns emit close without exit. A referenced spawn timeout
-          // would otherwise keep the CLI alive after "codex" was not found.
-          const deadline = setTimeout(() => proc.kill(), this.config.timeout_ms).unref();
-          proc.once("close", () => clearTimeout(deadline));
-          let message = "",
-            error = "",
-            stderr = "";
-          let completed: { text: string; tokens: number; output_tokens: number } | undefined;
-          proc.stderr.setEncoding("utf8").on("data", (chunk) => {
-            stderr = (stderr + chunk).slice(-1200);
-          });
-          proc.once("error", (error: NodeJS.ErrnoException) =>
-            reject(
-              error.code === "ENOENT"
-                ? new Error("Codex CLI not found. Run healer doctor or set HEALER_BACKEND=offline or openai.")
-                : error,
+      const result = await new Promise<Completion>((resolve, reject) => {
+        const proc = spawn("codex", args, {
+          cwd: work,
+          env: codexEnv(),
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+        // Failed spawns emit close without exit. A referenced spawn timeout
+        // would otherwise keep the CLI alive after "codex" was not found.
+        const deadline = setTimeout(() => proc.kill(), this.config.timeout_ms).unref();
+        proc.once("close", () => clearTimeout(deadline));
+        let message = "",
+          error = "",
+          stderr = "";
+        let completed: Completion | undefined;
+        proc.stderr.setEncoding("utf8").on("data", (chunk) => {
+          stderr = (stderr + chunk).slice(-1200);
+        });
+        proc.once("error", (error: NodeJS.ErrnoException) =>
+          reject(
+            error.code === "ENOENT"
+              ? new Error("Codex CLI not found. Run healer doctor or set HEALER_BACKEND=offline or openai.")
+              : error,
+          ),
+        );
+        proc.stdin.on("error", () => {});
+        createInterface({ input: proc.stdout }).on("line", (line) => {
+          let event;
+          try {
+            event = JSON.parse(line);
+          } catch {
+            return;
+          }
+          if (native && event.item && !["agent_message", "reasoning"].includes(event.item.type)) {
+            proc.kill();
+            reject(new Error("Unexpected tool event during text replay"));
+            return;
+          }
+          if (event.type === "error" || event.type === "turn.failed")
+            error = event.error?.message || event.message || event.type;
+          if (event.type === "item.completed" && event.item?.type === "agent_message")
+            message = event.item.text;
+          if (event.type === "turn.completed" && message) {
+            const input = tokenCount.safeParse(event.usage?.input_tokens).data;
+            const output_tokens = tokenCount.safeParse(event.usage?.output_tokens).data;
+            completed = {
+              text: message,
+              tokens: input !== undefined && output_tokens !== undefined ? input + output_tokens : undefined,
+              output_tokens,
+            };
+          }
+        });
+        // turn.completed can still be followed by a failure event or a nonzero exit.
+        proc.once("close", (code, signal) => {
+          if (code === 0 && completed && !error) return resolve(completed);
+          reject(
+            new Error(
+              signal
+                ? "Codex timed out or was interrupted (" + signal + ")"
+                : "Codex failed: " +
+                    (error || stderr.slice(-400) || (code ? "exit " + code : "missing completed turn")),
             ),
           );
-          proc.stdin.on("error", () => {});
-          createInterface({ input: proc.stdout }).on("line", (line) => {
-            let event;
-            try {
-              event = JSON.parse(line);
-            } catch {
-              return;
-            }
-            if (native && event.item && !["agent_message", "reasoning"].includes(event.item.type)) {
-              proc.kill();
-              reject(new Error("Unexpected tool event during text replay"));
-              return;
-            }
-            if (event.type === "error" || event.type === "turn.failed")
-              error = event.error?.message || event.message || event.type;
-            if (event.type === "item.completed" && event.item?.type === "agent_message")
-              message = event.item.text;
-            if (event.type === "turn.completed" && message) {
-              const output_tokens = event.usage?.output_tokens ?? 0;
-              completed = {
-                text: message,
-                tokens: (event.usage?.input_tokens ?? 0) + output_tokens,
-                output_tokens,
-              };
-            }
-          });
-          // turn.completed can still be followed by a failure event or a nonzero exit.
-          proc.once("close", (code, signal) => {
-            if (code === 0 && completed && !error) return resolve(completed);
-            reject(
-              new Error(
-                signal
-                  ? "Codex timed out or was interrupted (" + signal + ")"
-                  : "Codex failed: " +
-                      (error || stderr.slice(-400) || (code ? "exit " + code : "missing completed turn")),
-              ),
-            );
-          });
-          proc.stdin.end(input);
-        },
-      );
-      this.tokens += result.tokens;
+        });
+        proc.stdin.end(input);
+      });
+      this.tokens = this.tokens != null && result.tokens != null ? this.tokens + result.tokens : undefined;
       return {
         text: result.text,
         tokens: result.tokens,
@@ -224,26 +234,6 @@ function toolFormat(tools: NonNullable<Request["tools"]>) {
   return decisionSchema.extend({ calls: z.array(z.union(calls)) });
 }
 
-// Some native CLI workloads change behavior when wrapped in the chat decision schema.
-const nativeInput = z.strictObject({
-  model: z.string().min(1),
-  reasoning_effort: z.string().min(1),
-  messages: z.tuple([
-    z.strictObject({ role: z.literal("system"), content: z.string().min(1) }),
-    z.strictObject({ role: z.literal("user"), content: z.string().min(1) }),
-  ]),
-});
-export function textInput(req: Request, live = true) {
-  const parsed = nativeInput.safeParse(req);
-  if (!parsed.success)
-    throw new Error(
-      "codex-text requires a model, reasoning_effort and exactly two text messages (system, user) without tools or other parameters",
-    );
-  if (live && (req.model !== "gpt-6.2-sol" || req.reasoning_effort !== "high"))
-    throw new Error("codex-text replay requires gpt-6.2-sol / high. Other recordings are audit-only.");
-  const [system, user] = parsed.data.messages;
-  return [system.content, user.content] as const;
-}
 export function chatInput(req: Request) {
   const { stream, stream_options, model, ...body } = req;
   return body;

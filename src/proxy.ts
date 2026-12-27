@@ -42,6 +42,7 @@ function respond(res: ServerResponse, d: Decision, stream: boolean, model: strin
           prompt_tokens: d.tokens - d.output_tokens,
           completion_tokens: d.output_tokens,
           total_tokens: d.tokens,
+          cost_usd: d.cost_usd,
         };
   if (!stream)
     return send(res, 200, {
@@ -109,7 +110,7 @@ export async function listen(
       } finally {
         if (options.record) {
           const span_id = randomUUID();
-          store.saveSpan({
+          const recorded = store.record({
             v: 1,
             kind: "llm",
             trace_id: current,
@@ -121,9 +122,11 @@ export async function listen(
             ...snapshots(input, body),
             ...(result ? { response: result } : { error: "Model turn failed" }),
           });
-          res.setHeader("X-Healer-Trace-Id", current);
-          res.setHeader("X-Healer-Span-Id", span_id);
-          if (!explicit && options.singleTask) parent_span_id = span_id;
+          if (recorded) {
+            res.setHeader("X-Healer-Trace-Id", current);
+            res.setHeader("X-Healer-Span-Id", span_id);
+            if (!explicit && options.singleTask) parent_span_id = span_id;
+          }
         }
       }
       respond(res, result, input.stream === true, model.modelName ?? store.config.model);

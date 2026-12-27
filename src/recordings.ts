@@ -13,6 +13,7 @@ const usage = z
     output_tokens: z.int().nonnegative(),
     cache_creation_input_tokens: z.int().nonnegative().nullish(),
     cache_read_input_tokens: z.int().nonnegative().nullish(),
+    cost_usd: z.number().nonnegative().nullish(),
   })
   .nullish();
 const base = { model: name, temperature: z.number().nullish(), top_p: z.number().nullish() };
@@ -26,6 +27,7 @@ const result = (parts: string[], calls: Decision["calls"], u: z.infer<typeof usa
       (u.cache_creation_input_tokens ?? 0) +
       (u.cache_read_input_tokens ?? 0),
     output_tokens: u.output_tokens,
+    cost_usd: u.cost_usd ?? undefined,
   }),
 });
 const forced = (name: string) => ({ type: "function", function: { name } });

@@ -64,17 +64,23 @@ export function markPrompt(store: Store, agent: string, req: Request, legacy = f
 // may no longer occur verbatim in the trace. Never reuse it for an edited case.
 export const bindingKey = (c: Case) => "binding:" + digest([c.source.span_id, c.request]);
 
-export function replayRequest(store: Store, c: Case): Request {
+function recordingSource(store: Store, c: Case) {
   const span = store.span(c.source.span_id);
-  if (!span?.request || span.trace_id !== c.source.trace_id || span.agent_id !== c.agent_id) return c.request;
+  if (!span?.request || span.trace_id !== c.source.trace_id || span.agent_id !== c.agent_id) return;
   const source = structuredClone(span.base_request ?? span.request);
   const slot = store.get<{ index: number; content: string }>(bindingKey(c));
   if (slot && source.messages[slot.index]) source.messages[slot.index].content = slot.content;
   else if (usesBinding(c.request)) markPrompt(store, c.agent_id, source, true);
-  const saved = digest(c.request);
-  if (digest(slice(source, store.root)) !== saved) return c.request;
+  if (digest(slice(source, store.root)) === digest(c.request)) return source;
+}
+export function recordingMatches(store: Store, c: Case) {
+  return recordingSource(store, c) !== undefined;
+}
+export function replayRequest(store: Store, c: Case): Request {
+  const source = recordingSource(store, c);
+  if (!source) return c.request;
   const full = slice(source, store.root, true);
-  return digest(full) === saved ? c.request : full;
+  return digest(full) === digest(c.request) ? c.request : full;
 }
 
 function usesBinding(req: Request) {

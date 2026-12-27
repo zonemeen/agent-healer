@@ -54,7 +54,7 @@ export default function extension(pi: Pi) {
   });
   pi.on("message_end", ({ message }) => {
     if (!pending || message.role !== "assistant") return;
-    if (message.stopReason === "error" || message.stopReason === "aborted") {
+    if (["error", "aborted", "length"].includes(message.stopReason)) {
       pending.error = message.errorMessage || message.stopReason;
     } else {
       const content: string[] = [],
@@ -71,7 +71,7 @@ export default function extension(pi: Pi) {
         latency_ms: Date.now() - pending.started,
       };
     }
-    store!.saveSpan(pending);
+    store!.record(pending);
     previous = pending.span_id;
     pending = undefined;
   });
@@ -83,7 +83,7 @@ export default function extension(pi: Pi) {
   pi.on("tool_execution_end", (event) => {
     const span = tools.get(event.toolCallId);
     if (span)
-      store!.saveSpan({
+      store!.record({
         ...span,
         ended: now(),
         output: event.result,

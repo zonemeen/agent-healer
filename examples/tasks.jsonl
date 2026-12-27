@@ -1,0 +1,2 @@
+{"task_id":"approved","input":{"order":"A-13","approved":true},"expected":{"commits":1},"decisions":{"reply":{"agent_id":"orders","checks":{"call_count":0,"contains":["submitted"]}}}}
+{"task_id":"rejected","input":{"order":"B-26","approved":false},"expected":{"commits":0},"decisions":{"reply":{"agent_id":"orders","checks":{"call_count":0,"contains":["declined"]}}}}

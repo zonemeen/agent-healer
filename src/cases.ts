@@ -1,3 +1,4 @@
+import { validateChecks } from "./rules.js";
 import { runCase } from "./judge.js";
 import { z } from "zod";
 import {
@@ -176,16 +177,6 @@ function refineArgs(checks: Checks, req: Request) {
   delete wanted.args_match;
 }
 
-export function validateChecks(checks: Checks, available: string[], step: number) {
-  const required = checks.must_call?.map((t) => (typeof t === "string" ? t : t.tool)) ?? [];
-  if (checks.must_call_before)
-    required.push(checks.must_call_before.tool, checks.must_call_before.before_tool);
-  for (const name of [...required, ...(checks.must_not_call ?? [])]) {
-    if (!available.includes(name))
-      throw new Error("Unknown tool at step " + step + ": " + name + ". Check --step.");
-  }
-  if (required.some((n) => checks.must_not_call?.includes(n))) throw new Error("Contradictory checks");
-}
 function cluster(checks: Checks) {
   const call = checks.must_call?.[0];
   return checks.must_call_before
@@ -254,7 +245,7 @@ export function buildCase(store: Store, turn: Turn, complaint: string, checks: C
     request: slice(req, store.root),
     checks,
   };
-  validateChecks(c.checks, toolsOf(c.request), c.source.step);
+  validateChecks(c.checks, c.request, store.schemas, c.source.step);
   if (cases.some((saved) => saved.id === c.id)) throw new Error("Case already exists: " + c.id);
   if (slot) store.set(bindingKey(c), scrub(slot, store.root));
   return c;
@@ -289,7 +280,7 @@ export async function calibrate(
   if (digest(c.checks) === digest(checks))
     throw new Error("No change to checks. Give a specific correction.");
   const next = { ...c, complaint, checks, cluster: cluster(checks) };
-  validateChecks(next.checks, toolsOf(next.request), next.source.step);
+  validateChecks(next.checks, next.request, store.schemas, next.source.step);
   const changed = await runCase(store, model, next, { recorded: true });
   if (changed.pass === verdict.pass)
     throw new Error("The correction did not flip the original verdict. Case unchanged.");

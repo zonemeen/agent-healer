@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Turn a failed agent decision into a regression test. Agent Healer records a run, saves the step you flag as a YAML case, and tests a proposed fix against that case and your passing history. You review the diff and decide whether to apply it.
+Evaluate agents locally. Check individual decisions, run complete tasks against business outcomes, and compare reliability and cost across models. Save a failed decision as a YAML regression case, verify proposed fixes and review the diff before applying it.
 
 A customer asks when an order will ship. The support agent calls the right tool, `lookup_policy`, with the wrong policy code. A [small test](examples/verified/.eval/cases/delivery.yaml) can require `code=DELIVERY`. The tool still supplies the shipping time, so the test stays useful when that policy changes.
 
@@ -10,10 +10,12 @@ A customer asks when an order will ship. The support agent calls the right tool,
 
 An agent packs three boxes of nine units and reports 27. Your test passes. Would it catch 28?
 
-Use Node.js 22.19+ and pnpm. These commands install the prebuilt [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0). The first install needs a network connection. The example runs offline without Codex, a model account, an API key or a source checkout.
+Start in the source root of this version with Node.js 22.19+ and pnpm 11.9.0. The initial dependency install may need a network connection. The example runs offline without Codex, a model account or an API key.
 
 ```sh
-pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent-healer-0.2.0.tgz
+pnpm install --frozen-lockfile
+pnpm build
+export PATH="$PWD/bin:$PATH"
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -25,9 +27,72 @@ pnpm exec healer probe .eval/example.json
 
 | Goal | Next step |
 | --- | --- |
+| Run your own agent | Use [run](#run-complete-tasks) with a JSONL dataset and check the resulting business state. |
+| Evaluate in code | Use [evaluate and compare](#evaluation-api) with optional custom evaluators. |
+| Compare experiments | Inspect [stability and costs by model](#experiments-and-model-comparison). |
 | Use an existing grader | Export [JSON checkpoints](#audit-an-existing-runner) and compare two runs with `audit`. |
 | Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
 | Replay or repair a decision | [Choose a backend](#choose-a-backend) and run `test` or `heal` on a saved case. |
+
+To install in another project, run `pnpm pack` here, then `pnpm add -D /path/to/agent-healer-0.5.0.tgz` in the target project. Use `pnpm exec healer` there wherever this guide shows `./bin/healer`.
+
+## Run complete tasks
+
+Run the [order example](examples/fulfillment.py) from the source root using Python 3.10+ and its standard library. It simulates a lost acknowledgement after a submission. The adapter checks the actual number of commits in SQLite separately from the assistant's reply.
+
+```sh
+tmp="$(mktemp -d)"
+./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/before.json" -- python3 examples/fulfillment.py
+./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/after.json" -- python3 examples/fulfillment.py --duplicate
+./bin/healer compare "$tmp/before.json" "$tmp/after.json"
+```
+
+The first version passes 6/6 trials. The second passes 3/6. The last two commands intentionally return `1`. Both versions give the expected answers, but the second submits an approved order twice. The comparison flags `approved/commits`.
+
+Supply a JSON array or a [JSONL dataset](examples/tasks.jsonl) with one task per line. Each task needs a unique `task_id`, an `input` JSON value and at least one named check in `expected`. Use identifiers of up to 80 letters, digits, underscores, periods and hyphens, starting with an ASCII letter or digit.
+
+```json
+{"task_id":"approved","input":{"order":"A-13","approved":true},"expected":{"commits":1}}
+```
+
+- Healer validates the dataset before starting workers. It runs a fresh process for each trial in sequence, writing only `{"task_id":"approved","input":{"order":"A-13","approved":true}}` to stdin. Return one JSON object on stdout, e.g. `{"actual":{"commits":1},"usage":{"tokens":80,"cost_usd":0.002}}`. Read actual values from independent evidence. A missing result fails its check.
+- To check a decision too, add `decisions.reply` with `agent_id`, `checks` and optionally `expected_tools` to the dataset. Return `request`, `response` and optionally `protocol` under the same name. A trial must pass its decisions, business checks and budgets.
+- `--timeout-ms` defaults to `timeout_ms` in the configuration, initially 120000. A timeout, launch error, nonzero exit, invalid response or stdout over 8 MiB aborts the run with code `2`. Healer never retries a failed command. Each trial gets a new `HEALER_TRACE_ID`.
+- `HEALER_BACKEND=offline` disables Healer's own inference. `run` still executes the command with the inherited environment, excluding `HEALER_OPENAI_API_KEY`. Processes share files and external services. Use trusted code and limited credentials in a test environment. Your adapter handles setup and cleanup. `--repeat` repeats real actions.
+
+## Evaluation API
+
+`agent-healer/eval` works without SQLite, a model or an initialized workspace. `evaluate` accepts arrays of checkpoints, outcome observations or both. It runs synchronously by default and returns a Promise when given `evaluators`. This example runs as an ES module.
+
+```js
+import { evaluate, compare } from "agent-healer/eval";
+
+const rows = actual => [{
+  task_id: "packing",
+  outcomes: { weight: { expected: 27, actual, evaluator: "near" } }
+}];
+const near = ({ expected, actual }) => {
+  const pass = typeof actual === "number" && Math.abs(actual - expected) <= 0.02;
+  return { pass, score: pass ? 1 : 0 };
+};
+const options = { evaluators: { near } };
+const before = await evaluate(rows(27.01), options);
+const after = await evaluate(rows(28), options);
+console.log(compare(before, after).regressed.outcomes); // ["packing/weight"]
+```
+
+- Import the TypeScript types `Evaluator`, `Verdict`, `Evaluation` and `Comparison` from the same entry point. A sync or async evaluator receives `{task_id, name, input, expected, actual}` and returns `{pass, score?, reason?}`. The optional score ranges from 0 to 1. The boolean `pass` determines the result. Missing actuals fail without calling the evaluator. Keep sensitive data out of `reason`.
+- For the CLI, load named exports such as `export function near(...)` from a trusted module with `--evaluator ./checks.mjs`. Add `"evaluators":{"weight":"near"}` to a `run` task or `"evaluator":"near"` inside an `audit` outcome. Unspecified checks use exact JSON comparison.
+- `compare(before, after)` accepts raw arrays or in-memory reports. For custom checks, call `evaluate` on each side with the same function references. Pairing data stays out of JSON exports. To compare across processes, retain the source rows for `audit --against` or use experiment files. The library uses built-in budgets by default. Supply `{root, config}` to set the workspace and limits explicitly.
+
+## Experiments and model comparison
+
+Save runs from `run` or `test` with `--out new-file.json`. Existing files are protected. Each file contains trial verdicts, usage, model labels, timestamp, the Git commit when available, and digests of the dataset and grading policy. Raw requests, answers, expected and actual values and the command line stay out of the file. Use non-sensitive labels. `test --recorded` can grade a recording once. Live `test --repeat 3 --out run.json` requests new decisions.
+
+- In `--json`, `summary.by_task` gives the pass rate per case, `consistent` counts cases passing every trial and `unstable` lists mixed results. `usage` reports measured samples, total, mean and P95 per metric. `run` measures process duration. The adapter can report total `tokens`, `output_tokens`, `cost_usd`, `tool_calls` and `steps`. `test` counts the selected decisions, excluding other trace steps and judge costs. Dollar costs require explicit data. Missing values stay distinct from zero.
+- `healer compare before.json after.json --allow-model-change --max-increase tokens=20%` permits two different named models with the same dataset, checks, policy, run kind and repeat count. `run --model NAME` sets `HEALER_MODEL` for the adapter, which selects the actual model. Live `test` uses the configured backend.
+- Set `--max-increase` once per metric. Gates compare P95 for `latency_ms` and means for other metrics. A gate with incomplete coverage returns `2`. Any positive increase from zero exceeds a percentage limit. `audit --against` accepts the same flags. In code, use `{allowModelChange: true, maxIncrease: {tokens: 20}}`.
+- `run` and `test` return `0` when all trials pass and `1` on failed checks or budgets. Comparison returns `1` for regressions, including new violations on failing cases, lost measurements and exceeded limits. It returns `0` for no regressions and `2` for unpaired data or execution errors.
 
 ## Choose a backend
 
@@ -178,7 +243,7 @@ The wrapper records non-streaming Chat Completions through `await`, `.withRespon
 Use Python 3.10+. Install the [Python SDK](python/README.md) and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
 
 ```sh
-uv add "agent-healer @ https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent_healer-0.2.0-py3-none-any.whl"
+uv pip install /path/to/agent-healer/python
 ```
 
 ```python
@@ -204,7 +269,7 @@ cd "$(mktemp -d)"
 All three commands intentionally exit with `1`. The first answer gives the correct quantity as a string. The second passes the integer check but reports 28 units for three boxes of nine. The runner supplies `task_passed` for the whole task. Healer computes `pass` for each decision independently. Either failure yields `1`. Malformed input yields `2`. Count a shared `task_id` once.
 
 - If the runner controls which functions must be available, add a top-level `expected_tools` list to the checkpoint. For example, `["read", "write"]` requires exactly those tools, in either order. Tool references in the checks are validated against this list. A missing or extra tool yields `stage: "setup"` and exit code `1`. The decision is skipped. Fix the host configuration and record a new request before saving a case.
-- Supply unique checkpoint IDs, the original request and response, and deterministic checks written independently of the answer. The offline audit forbids model rubrics and makes zero model calls. It initializes the local workspace. Only `--save ID -m "reason"` stores a redacted case and its recording. Saving stops if redaction changes the verdict. Replace sensitive data with distinct synthetic values first and keep the source file private.
+- Supply unique checkpoint IDs, the original request and response, and deterministic checks written independently of the answer. The offline audit forbids model rubrics and makes zero model calls. It is read-only by default. Only `--save ID -m "reason"` initializes the workspace and saves a redacted case and its recording. Saving stops if redaction changes the verdict. Replace sensitive data with distinct synthetic values first and keep the source file private.
 - For plain Codex CLI generation use `replay: "codex-text"` with exactly the model, reasoning effort and two text messages shown in the example. Include the complete system instructions. Tools, media and response wrappers are unsupported in this mode. Other models and efforts can be audited offline. Native replay requires `gpt-6.2-sol` and `high`. Omit `replay` for ordinary chat requests.
 - Save each variation you want to protect. Failed cases sharing the same agent, task ID and identical checks each need three fresh passes during repair. Already passing cases remain regression checks. A verified decision still needs a full rerun in the original application before adoption.
 
@@ -242,7 +307,7 @@ Both runs pass 1/2 checks. The candidate fixes `packing/units` but ships before 
 
 - Within each run, share a `task_id` only across decisions and outcomes from the same execution path. Use separate IDs for independent paths. A task passes when all supplied outcomes and any reported `task_passed` pass. Decisions are scored separately.
 - Use unique outcome names per task. JSON types, values and array order must match. Missing `actual` fails even when `expected` is `null`. Encode integers outside JavaScript's safe range as strings on both sides.
-- Keep IDs, agents, user messages, model and sampling settings, tool schemas (including `strict`), checks and expectations stable. Instructions, tool descriptions and intermediate results may change. With observations alone, the runner must ensure identical inputs.
+- Keep IDs, agents, user messages, sampling settings, tool schemas (including `strict`), checks and expectations stable. Keep the model fixed unless you explicitly allow two named models with `--allow-model-change`. Instructions, tool descriptions and intermediate results may change. For observations, include `input` to check pairing or verify identical inputs in the runner.
 - In `--json`, see `data` for decisions and `summary` for scores and disagreements. Under `comparison.improved` and `comparison.regressed`, `issues` tracks distinct rules (e.g. `job/outside/edit`) even on an already failing decision. Checks skipped due to setup errors do not count as changes. `usage` tracks added or lost measurements (e.g. `job/tokens`). Zero is measured. Losing a measurement is a regression. Outcome values stay out of reports and saved cases.
 
 **Other recording formats.** Set a checkpoint's `protocol` to `responses` for OpenAI Responses or `anthropic` for Anthropic Messages and supply the [native request and completed response](test/recordings.test.mjs). Offline audit supports text and function calls with inline history. Supply the final response after streaming. Media, server-side history, built-in tools and provider-specific replay or `--save` are unsupported. No provider login is needed.
@@ -270,6 +335,8 @@ Copy the [example workflow](examples/agent-checks.yml) to `.github/workflows/age
 | `healer init [--example]` | Set up the workspace. Optionally create `.eval/example.json` without overwriting it. |
 | `healer probe checkpoints.json` | Challenge passing decisions offline to identify gaps in your checks. |
 | `healer audit checkpoints.json` | Check existing decisions offline. Add `--save ID -m "reason"` to keep one case. |
+| `healer run tasks.jsonl --out run.json -- python3 worker.py` | Run complete tasks and check their business outcomes. |
+| `healer compare before.json after.json` | Compare experiments by case and by measured usage. |
 | `healer audit new.json --against old.json` | Compare paired runs offline and fail on any regression. |
 | `healer trace last --json` | Inspect a redacted trace. Replace `last` with a specific trace ID when several tasks share a workspace. |
 | `healer flag last -m "feedback"` | Create a case from feedback. Use `--step 2` or `--agent NAME` to resolve ambiguity. |

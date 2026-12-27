@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-把 Agent 做错的一步变成回归测试。Agent Healer 录制一次运行，把你标记的决策保存为 YAML 用例，再用这条用例和历史通过项验证修复建议。你可以先看差异，再决定是否写入项目。
+Agent Healer 是本地运行的 Agent 评测工具。你可以检查单步决策，执行完整任务并核对业务结果，也可以比较不同模型的稳定性、用量和成本。把失败的决策保存为 YAML 回归用例后，还可以验证修复建议并审阅差异。
 
 比如顾客问现货多久能发出，客服调对了 `lookup_policy`，却传错了政策码。[一条用例](examples/verified/.eval/cases/delivery.yaml)就能要求它传入 `code=DELIVERY`。具体发货时限仍由工具返回，以后政策变了，这条测试也能继续用。
 
@@ -10,10 +10,12 @@
 
 用一个正确答案检查评测规则。3 箱货，每箱 9 件，Agent 回答 27 件。如果它答成 28 件，你的测试能发现吗？
 
-需要 Node.js 22.19+ 和 pnpm，以下命令使用 [GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0) 里的预编译包。首次安装依赖需要联网，示例可离线运行，无需安装 Codex、登录模型账号、提供密钥或克隆源码。
+使用 Node.js 22.19+ 和 pnpm 11.9.0，从当前版本源码根目录开始。首次安装依赖可能需要联网。示例可离线运行，无需 Codex、模型账号或密钥。
 
 ```sh
-pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent-healer-0.2.0.tgz
+pnpm install --frozen-lockfile
+pnpm build
+export PATH="$PWD/bin:$PATH"
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -25,9 +27,72 @@ pnpm exec healer probe .eval/example.json
 
 | 接入目标 | 下一步 |
 | --- | --- |
+| 运行自己的 Agent | 用 [run](#运行完整任务) 在 JSONL 数据集上验收业务状态。 |
+| 在代码中判分 | 用 [evaluate 和 compare](#独立评测-api)，可注册自定义判分器。 |
+| 比较实验 | 查看[逐题稳定性和成本变化](#实验与跨模型比较)。 |
 | 复用项目已有的判分结果 | 导出 [JSON 检查点](#接入已有评测程序)，用 `audit` 比较两次运行。 |
 | 保留现有模型 | 用 [TypeScript](#从-typescript-接入) 或 [Python](#从-python-接入) SDK 包装客户端。 |
 | 实时回放或修复 | [选择推理后端](#选择推理后端)，对已保存的用例执行 `test` 或 `heal`。 |
+
+在其他项目中使用时，先在这里执行 `pnpm pack`，再到目标项目运行 `pnpm add -D /path/to/agent-healer-0.5.0.tgz`。本文的 `./bin/healer` 对应安装后的 `pnpm exec healer`。
+
+## 运行完整任务
+
+从源码根目录运行[订单示例](examples/fulfillment.py)，只需 Python 3.10+ 标准库。程序模拟提交后丢失回执，再试一次。验收程序查询 SQLite 的实际提交次数，模型回复和数据库状态分开打分。
+
+```sh
+tmp="$(mktemp -d)"
+./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/before.json" -- python3 examples/fulfillment.py
+./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/after.json" -- python3 examples/fulfillment.py --duplicate
+./bin/healer compare "$tmp/before.json" "$tmp/after.json"
+```
+
+第一版通过 6/6 次，第二版通过 3/6 次。后两条命令预期返回 `1`。第二版的回复仍然正确，但获批订单被提交两次，比较会指出 `approved/commits` 退步。
+
+[数据集](examples/tasks.jsonl)可用 JSON 数组或 `.jsonl` 文件。每行一项任务，`task_id` 唯一，`input` 可为任意 JSON 值，`expected` 至少有一个具名验收项。标识符最长 80 字符，以英文字母或数字开头，可包含字母、数字、下划线、点和短横线。
+
+```json
+{"task_id":"approved","input":{"order":"A-13","approved":true},"expected":{"commits":1}}
+```
+
+- Healer 先校验数据集，再按顺序为每次试跑启动一个新进程。标准输入只传 `{"task_id":"approved","input":{"order":"A-13","approved":true}}`。程序向标准输出写一个 JSON 对象，例如 `{"actual":{"commits":1},"usage":{"tokens":80,"cost_usd":0.002}}`。验收值从独立状态读取。缺少预期项算失败。
+- 若还需检查决策，数据集可加 `decisions.reply`，包含 `agent_id`、`checks` 和可选的 `expected_tools`。程序在同名位置返回 `request`、`response` 和可选的 `protocol`。决策、业务结果和预算均通过，这次试跑才通过。
+- `--timeout-ms` 默认取配置中的 `timeout_ms`，初始值 120000。超时、启动失败、非零退出、标准输出超过 8 MiB 或格式错误会中止运行，返回 `2`，不自动重试。每次试跑使用新的 `HEALER_TRACE_ID`。
+- `HEALER_BACKEND=offline` 只禁用 Healer 自己的推理。`run` 仍执行指定程序，子进程继承环境，移除 `HEALER_OPENAI_API_KEY`。进程之间共享文件和外部服务。请使用可信命令、受限凭据和测试环境，由程序准备并清理业务状态。`--repeat` 会重复执行真实动作。
+
+## 独立评测 API
+
+`agent-healer/eval` 不需要 SQLite、模型或初始化工作区。`evaluate` 支持决策检查点、业务观测或混合数组。默认同步执行，传入 `evaluators` 时返回 Promise。下面的例子可以直接作为 ES 模块运行。
+
+```js
+import { evaluate, compare } from "agent-healer/eval";
+
+const rows = actual => [{
+  task_id: "packing",
+  outcomes: { weight: { expected: 27, actual, evaluator: "near" } }
+}];
+const near = ({ expected, actual }) => {
+  const pass = typeof actual === "number" && Math.abs(actual - expected) <= 0.02;
+  return { pass, score: pass ? 1 : 0 };
+};
+const options = { evaluators: { near } };
+const before = await evaluate(rows(27.01), options);
+const after = await evaluate(rows(28), options);
+console.log(compare(before, after).regressed.outcomes); // ["packing/weight"]
+```
+
+- 可从同一入口导入 TypeScript 类型 `Evaluator`、`Verdict`、`Evaluation` 和 `Comparison`。判分函数接收 `{task_id, name, input, expected, actual}`，同步或异步返回 `{pass, score?, reason?}`。`score` 范围为 0 到 1，`pass` 决定是否通过。缺少 `actual` 时直接失败。请勿在 `reason` 中放入敏感信息。
+- 命令行通过 `--evaluator ./checks.mjs` 加载可信模块中的具名导出，如 `export function near(...)`。在 `run` 数据行加 `"evaluators":{"weight":"near"}`，在 `audit` 观测项内加 `"evaluator":"near"`。没有指定判分器时严格比较 JSON。
+- `compare(before, after)` 接受原始数组或当前进程内的评测报告。自定义判分需复用同一个函数，分别执行 `evaluate`。配对信息不会写入报告 JSON。跨进程可保留原始记录并使用 `audit --against`，或使用下方实验文件。库默认使用内置预算，`{root, config}` 可显式指定工作区和预算。
+
+## 实验与跨模型比较
+
+`run` 和 `test` 用 `--out 新文件.json` 保存实验，已有文件不会覆盖。文件包含逐次判定、用量、模型标识、时间、可获取的 Git 提交和数据集及策略摘要，省略原始请求、答案、验收值和命令行。请使用不含隐私的标识。`test --recorded` 只能复核一次。实时 `test --repeat 3 --out run.json` 会重新请求模型。
+
+- `--json` 中的 `summary.by_task` 给出逐题成功率，`consistent` 统计每次都通过的题目，`unstable` 列出有时通过、有时失败的题目。`usage` 按指标给出实测次数、总量、均值和 P95。`run` 测量整个子进程耗时，可由程序提供总 `tokens`、`output_tokens`、`cost_usd`、`tool_calls` 和 `steps`。`test` 按所选决策计量，不累加整条轨迹或裁判费用。只使用明确上报的美元成本，缺失用量与零分开。
+- `healer compare before.json after.json --allow-model-change --max-increase tokens=20%` 允许两个具名模型比较，仍要求数据集、判分条件、策略、运行类型及重复次数一致。`run --model NAME` 将名称传给子进程的 `HEALER_MODEL`，实际选模型由程序负责。实时 `test` 使用所选后端的模型。
+- `--max-increase` 每项指标可指定一次。`latency_ms` 比较 P95，其余比较均值。没有完整测量时，指定门槛会返回 `2`。基线为零时，任何正增长都超限。`audit --against` 支持相同选项，库中对应 `{allowModelChange: true, maxIncrease: {tokens: 20}}`。
+- `run` 和 `test` 全通过返回 `0`，断言或预算失败返回 `1`。比较只检查新增退步，包括已失败题目上新增的违规、丢失的测量和超出涨幅限制的指标。无新增退步返回 `0`，有退步返回 `1`，无法配对或执行出错返回 `2`。
 
 ## 选择推理后端
 
@@ -178,7 +243,7 @@ const { data, request_id } = await client.chat.completions.create({
 使用 Python 3.10+。在项目中安装 [Python SDK](python/README.md) 并包装现有的同步或异步 OpenAI 客户端。SDK 只负责录制，检查轨迹和回放使用上面的 Node CLI。
 
 ```sh
-uv add "agent-healer @ https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent_healer-0.2.0-py3-none-any.whl"
+uv pip install /path/to/agent-healer/python
 ```
 
 ```python
@@ -204,7 +269,7 @@ cd "$(mktemp -d)"
 三条命令都应返回退出码 `1`。第一条回答算对了件数，但写成了字符串。第二条回答符合整数要求，却把每箱 9 件、共 3 箱算成了 28 件。原项目提供整项任务的 `task_passed`，Healer 独立判断每一步的 `pass`。任一失败返回 `1`，输入错误返回 `2`。相同 `task_id` 只算一项任务。
 
 - 若运行器规定可用工具，在检查点顶层添加 `expected_tools`。例如 `["read", "write"]` 要求恰好这两项，顺序不限。检查条件中的工具名也按这份清单校验。工具缺失或多出时返回 `stage: "setup"` 和退出码 `1`，跳过该条决策评分。先修正宿主配置并重新录制，再保存用例。
-- 每个检查点使用唯一 ID，附带原始请求、回答和独立于回答制定的检查条件。离线审查不使用语义裁判，也不调用模型。它会初始化本地工作区，只有指定 `--save ID -m "原因"` 才会保存该条脱敏用例及录制。若脱敏改变判定，保存会中止。请先用彼此可区分的合成数据替换敏感内容，并妥善保管原文件。
+- 每个检查点使用唯一 ID，附带原始请求、回答和独立于回答制定的检查条件。离线审查不使用语义裁判，也不调用模型。默认只读，只有指定 `--save ID -m "原因"` 才会初始化工作区并保存该条脱敏用例及录制。若脱敏改变判定，保存会中止。请先用彼此可区分的合成数据替换敏感内容，并妥善保管原文件。
 - 对原生 Codex CLI 文本生成，按示例设置 `replay: "codex-text"`。请求中只包含模型、推理强度、完整系统指令和用户输入两段文本。该模式不接受工具、多媒体或额外回复格式。其他模型和强度可以离线审查，原生实时复测只接受 `gpt-6.2-sol` 和 `high`。普通聊天请求可省略 `replay`。
 - 逐条保存希望覆盖的不同问法。同一 Agent、同一任务 ID、检查条件相同且原本未通过的用例，在修复时每条都要独立跑过 3 次。已经通过的用例继续防回退。采纳改动前仍需回原项目重跑完整业务流程。
 
@@ -242,7 +307,7 @@ cd "$(mktemp -d)"
 
 - 同一份记录里，只让同一次运行、同一路径的决策和业务结果共用 `task_id`。不同路径分配不同的 ID。任务的所有结果项和已有的 `task_passed` 都通过才算成功，决策另行计分。
 - 同一任务内，结果项的名字必须唯一。严格比较 JSON 类型、值和数组顺序。缺失 `actual` 即失败，即使预期为 `null` 也一样。超出 JavaScript 安全整数范围的值，两边都用字符串表示。
-- 两版要保持 ID、Agent、用户输入、模型和采样设置、工具参数约束（含 `strict`）、检查条件和预期值一致。允许调整指令、工具说明和中间执行结果。只提供结果记录时，由原项目确保两版输入一致。
+- 两版要保持 ID、Agent、用户输入、采样设置、工具参数约束（含 `strict`）、检查条件和预期值一致。默认要求模型一致，指定 `--allow-model-change` 可比较不同的具名模型。允许调整指令、工具说明和中间执行结果。只提供结果记录时，可加入 `input` 供配对校验，省略时由原项目保证输入一致。
 - 在 `--json` 中，`data` 列出决策，`summary` 汇总得分及分歧。`comparison.improved` 和 `comparison.regressed` 下的 `issues` 按规则列出变化，例如原已失败的决策又新增 `job/outside/edit`。因配置错误跳过的普通检查不计变化。`usage` 列出新增或丢失的用量记录，如 `job/tokens`。零是有效测量值，丢失记录算退步。报告和保存的用例都不复制结果项的实际值和预期值。
 
 **其他录制格式**　检查点可设置 `protocol: "responses"` 或 `protocol: "anthropic"`，传入 [OpenAI Responses 或 Anthropic Messages 的原始请求与完整响应](test/recordings.test.mjs)。仅离线核对文本和函数调用，历史需要随请求提供。流式请求请先收齐最终响应。暂不支持多媒体、服务端隐藏历史、平台内置工具、原协议重放或 `--save`。无需登录这些平台。
@@ -270,6 +335,8 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 | `healer init [--example]` | 初始化工作区。可选生成 `.eval/example.json`，保留已有文件。 |
 | `healer probe checkpoints.json` | 离线试改通过的决策，找出需要复核的断言。 |
 | `healer audit checkpoints.json` | 离线复核已有决策。加 `--save ID -m "原因"` 保存指定用例。 |
+| `healer run tasks.jsonl --out run.json -- python3 worker.py` | 运行完整任务并核对业务结果。 |
+| `healer compare before.json after.json` | 比较两份实验中的逐题变化和用量。 |
 | `healer audit new.json --against old.json` | 离线配对两版结果，有任一新增退步就返回失败。 |
 | `healer trace last --json` | 查看脱敏轨迹。多任务共用工作区时，可把 `last` 换成具体的轨迹 ID。 |
 | `healer flag last -m "反馈"` | 根据反馈生成用例。有歧义时，用 `--step 2` 或 `--agent NAME` 指定范围。 |

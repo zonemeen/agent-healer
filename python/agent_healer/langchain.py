@@ -7,7 +7,7 @@ from functools import wraps
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import convert_to_openai_messages
 
-from .sdk import _agent, _now, _prepare, _save, _snapshot, _span, _trace
+from .sdk import _agent, _now, _prepare, _record, _snapshot, _span, _trace
 
 
 class HealerCallback(BaseCallbackHandler):
@@ -80,21 +80,35 @@ class HealerCallback(BaseCallbackHandler):
         self.current.set(None)
         if not span:
             return
+        try:
+            self._capture_completion(span, response)
+        except Exception:
+            span["recording_error"] = True
+        _record(span)
+
+    @staticmethod
+    def _capture_completion(span, response):
         msg = response.generations[0][0].message
         body = convert_to_openai_messages(msg)
         calls = [t["function"] for t in body.get("tool_calls", [])]
+        reason = (getattr(msg, "response_metadata", None) or {}).get("finish_reason")
+        if len(response.generations) != 1 or len(response.generations[0]) != 1:
+            span["error"] = "Ambiguous model turn"
+        elif reason is not None and reason != ("tool_calls" if calls else "stop"):
+            span["error"] = "Incomplete model turn"
         span["response"] = {
             "content": body.get("content") or "",
             "calls": calls,
             "latency_ms": _now() - span["started"],
             "tokens": (msg.usage_metadata or {}).get("total_tokens"),
+            "output_tokens": (msg.usage_metadata or {}).get("output_tokens"),
+            "cost_usd": (msg.usage_metadata or {}).get("cost_usd"),
         }
-        _save(span)
 
     def on_chain_end(self, outputs, *, run_id, **kwargs):
         span = self.pending.pop(run_id, None)
         if span:
-            _save(dict(span, output=outputs))
+            _record(dict(span, output=outputs))
 
     def on_tool_end(self, output, *, run_id, **kwargs):
         self.on_chain_end(output, run_id=run_id)
@@ -102,6 +116,6 @@ class HealerCallback(BaseCallbackHandler):
     def on_chain_error(self, error, *, run_id, **kwargs):
         span = self.pending.pop(run_id, None)
         if span:
-            _save(dict(span, error=str(error)))
+            _record(dict(span, error=str(error)))
 
     on_llm_error = on_tool_error = on_chain_error

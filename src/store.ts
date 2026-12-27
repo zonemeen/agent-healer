@@ -8,42 +8,20 @@ import {
   writeFileSync,
   readdirSync,
   statSync,
-  lstatSync,
   realpathSync,
   unlinkSync,
 } from "node:fs";
-import { dirname, resolve, sep, relative, isAbsolute } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
+import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
 import { parse, stringify } from "yaml";
 import { caseSchema, configSchema, id, type Case, type Span, type Config } from "./protocol.js";
+import { digest, safePath, defaults, type RuleContext } from "./context.js";
+import { validateChecks, type SchemaCache } from "./rules.js";
+export { canonical, digest, safePath, defaults, type RuleContext } from "./context.js";
 
-export function canonical(value: unknown): string {
-  return JSON.stringify(value, (_, v) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
-}
-export const digest = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
 export const yaml = (value: unknown) => stringify(value, { lineWidth: 100, aliasDuplicateObjects: false });
 export const passedKey = (c: Case) =>
   "passed:" + digest([c.id, c.agent_id, c.request, c.checks, ...(c.replay ? [c.replay] : [])]);
-export const defaults = configSchema.parse({});
-export function safePath(root: string, file: string) {
-  if (!file || isAbsolute(file)) throw new Error("Expected a workspace-relative file");
-  const full = resolve(root, file);
-  if (!full.startsWith(root + sep) || relative(root, full).split(sep).includes(".git"))
-    throw new Error("Path leaves workspace or targets .git");
-  let cursor = root;
-  for (const part of relative(root, full).split(sep)) {
-    cursor = resolve(cursor, part);
-    if (lstatSync(cursor, { throwIfNoEntry: false })?.isSymbolicLink())
-      throw new Error("Refusing symlink: " + file);
-  }
-  return full;
-}
-export type RuleContext = Pick<Store, "root" | "path" | "config">;
-
 function configFrom(file: string) {
   return configSchema.parse(parse(readFileSync(file, "utf8")));
 }
@@ -60,6 +38,7 @@ export class Store {
   root: string;
   db: DatabaseSync;
   config: Config;
+  readonly schemas: SchemaCache = new Map();
   constructor(root = process.env.HEALER_ROOT || process.cwd()) {
     this.root = realpathSync(root);
     const dir = this.path(".eval");
@@ -100,15 +79,44 @@ export class Store {
   readConfig() {
     return configFrom(this.path(".eval/config.yaml"));
   }
-  saveSpan(span: Span) {
+  saveSpan(span: Span, observing = false) {
     id.parse(span.agent_id);
     const key = process.env.HEALER_OPENAI_API_KEY;
-    const data = key
-      ? JSON.stringify(span, (_, v) => (typeof v === "string" ? maskKey(v, key) : v))
-      : JSON.stringify(span);
+    const serialize = (s: Span) =>
+      key ? JSON.stringify(s, (_, v) => (typeof v === "string" ? maskKey(v, key) : v)) : JSON.stringify(s);
+    let data: string;
+    try {
+      data = serialize(span);
+    } catch (error) {
+      if (!observing) throw error;
+      // An unrepresentable return value leaves a visible gap in the trace.
+      const { v, kind, source, started, span_id, trace_id, agent_id, parent_span_id } = span;
+      data = serialize({
+        v,
+        kind,
+        source,
+        started,
+        span_id,
+        trace_id,
+        agent_id,
+        parent_span_id,
+        recording_error: true,
+      });
+      process.emitWarning("Agent Healer could not save the full span to the local trace.");
+    }
     this.db
       .prepare("INSERT INTO spans(span_id,trace_id,data) VALUES(?,?,?)")
       .run(maskKey(span.span_id, key), maskKey(span.trace_id, key), data);
+  }
+  // Observers run after an application action may already have committed.
+  record(span: Span) {
+    try {
+      this.saveSpan(span, true);
+      return true;
+    } catch {
+      process.emitWarning("Agent Healer could not save the local trace.");
+      return false;
+    }
   }
   span(spanId: string): Span | undefined {
     const row = this.db.prepare("SELECT data FROM spans WHERE span_id=?").get(spanId);
@@ -129,13 +137,18 @@ export class Store {
     if (!rows.length) throw new Error("Unknown trace: " + ref);
     return rows.map((row) => JSON.parse(String(row.data)));
   }
+  private parseCase(value: unknown) {
+    const c = caseSchema.parse(value);
+    validateChecks(c.checks, c.request, this.schemas, c.source.step);
+    return c;
+  }
   cases(): Case[] {
     const files = readdirSync(this.path(".eval/cases"))
       .filter((f) => f.endsWith(".yaml"))
       .sort();
     return files.map((f) => {
       try {
-        const c = caseSchema.parse(parse(this.read(".eval/cases/" + f)!));
+        const c = this.parseCase(parse(this.read(".eval/cases/" + f)!));
         if (f !== c.id + ".yaml") throw new Error("Filename must match case id");
         return c;
       } catch (e) {
@@ -144,7 +157,7 @@ export class Store {
     });
   }
   saveCase(c: Case, replace = false) {
-    caseSchema.parse(c);
+    this.parseCase(c);
     const file = ".eval/cases/" + c.id + ".yaml";
     if (!replace && this.read(file) != null) throw new Error("Case already exists: " + c.id);
     this.write(file, yaml(c));

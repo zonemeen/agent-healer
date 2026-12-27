@@ -113,7 +113,7 @@ test("TS wrapper keeps async parent-child relationships separate and sync tools 
       assert.equal(req.messages[0].content, "TS prompt");
       return {
         choices: [{ message: { content: "ok", tool_calls: [{ function: call() }] } }],
-        usage: { total_tokens: 1 },
+        usage: { total_tokens: 1, cost_usd: 0.002 },
       };
     },
   };
@@ -137,6 +137,7 @@ test("TS wrapper keeps async parent-child relationships separate and sync tools 
       .every((s) => s.parent_span_id === root.span_id && s.agent_id === "support"),
   );
   assert.equal(spans[0].response.calls[0].name, "read");
+  assert.equal(spans[0].response.cost_usd, 0.002);
   assert.equal(store.db.prepare("select count(distinct trace_id) n from spans").get().n, 2);
 });
 

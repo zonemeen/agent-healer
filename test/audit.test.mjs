@@ -407,8 +407,8 @@ test("a structured result needs a clean exit even after turn.completed", (t) => 
 const emit = event => console.log(JSON.stringify(event));
 const text = JSON.stringify({content:"ready", calls:[]});
 emit({type:"item.completed", item:{type:"agent_message", text}});
-emit({type:"turn.completed"});
 const mode = process.env.FAKE_CODEX_MODE;
+emit({type:"turn.completed", usage:mode==="partial"?{output_tokens:3}:mode==="zero"?{input_tokens:0,output_tokens:0}:undefined});
 if (mode === "exit") process.exitCode = 7;
 if (mode === "failed") emit({type:"turn.failed"});
 if (mode === "error") emit({type:"error", message:"interrupted"});
@@ -424,7 +424,16 @@ if (mode === "error") emit({type:"error", message:"interrupted"});
     assert.match(result.stderr, /Codex failed/);
     assert.equal(store.get(key), undefined);
   }
-  assert.equal(output(run("success"), 0).data[0].pass, true);
+  const success = output(run("success"), 0);
+  assert.equal(success.data[0].pass, true);
+  assert.equal(success.summary.usage.tokens, undefined);
+  assert.equal(success.stats.tokens, undefined);
+  const partial = output(run("partial"), 0);
+  assert.equal(partial.summary.usage.tokens, undefined);
+  assert.equal(partial.summary.usage.output_tokens.total, 3);
+  const zero = output(run("zero"), 0);
+  assert.equal(zero.summary.usage.tokens.total, 0);
+  assert.equal(zero.summary.usage.output_tokens.total, 0);
   assert.equal(store.get(key), true);
 });
 

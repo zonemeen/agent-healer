@@ -59,7 +59,7 @@ export interface Report {
   diff?: string;
 }
 // Bump when verification rules change. Old approvals must be rechecked, not migrated.
-const verificationVersion = 3;
+const verificationVersion = 4;
 interface Pending {
   version: number;
   run: string;

@@ -1,8 +1,8 @@
 {
   "name": "agent-healer",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "license": "MIT",
-  "description": "Turn agent failures into regression tests, audit recordings offline and verify fixes with Codex or a Chat Completions endpoint.",
+  "description": "Evaluate agent decisions and task outcomes, compare repeated runs and turn failures into regression tests.",
   "homepage": "https://github.com/zonemeen/agent-healer#readme",
   "repository": {
     "type": "git",
@@ -20,6 +20,10 @@
       "types": "./dist/sdk.d.ts",
       "default": "./dist/sdk.js"
     },
+    "./eval": {
+      "types": "./dist/eval.d.ts",
+      "default": "./dist/eval.js"
+    },
     "./pi": "./dist/pi.js"
   },
   "files": [
@@ -27,7 +31,10 @@
     "dist",
     "README.md",
     "README.zh-CN.md",
-    "examples/quickstart.json"
+    "CHANGELOG.md",
+    "examples/quickstart.json",
+    "examples/tasks.jsonl",
+    "examples/fulfillment.py"
   ],
   "engines": {
     "node": ">=22.19.0"

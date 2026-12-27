@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 import time
+import warnings
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
@@ -79,7 +80,7 @@ def _save(span):
     for suffix in ("-shm", "-wal", "-journal"):
         _file(".eval/local.db" + suffix)
     db.touch(mode=0o600, exist_ok=True)
-    data = json.dumps(span, default=_serialize, ensure_ascii=False)
+    data = json.dumps(span, default=_serialize, ensure_ascii=False, allow_nan=False)
     key = os.getenv("HEALER_OPENAI_API_KEY")
     if key:
         span = _mask_key(json.loads(data), key)
@@ -93,6 +94,23 @@ def _save(span):
             "INSERT INTO spans VALUES(?,?,?)",
             (span["span_id"], span["trace_id"], data),
         )
+
+
+def _record(span):
+    """A failed observation must not turn a committed action into an application error."""
+    try:
+        _save(span)
+    except Exception as error:
+        if isinstance(error, (TypeError, ValueError, RecursionError)):
+            try:
+                fields = ("v", "kind", "source", "started", "span_id", "trace_id", "agent_id", "parent_span_id")
+                _save({**{key: span[key] for key in fields}, "recording_error": True})
+            except Exception:
+                pass
+        try:
+            warnings.warn("Agent Healer could not save the full span to the local trace.", RuntimeWarning)
+        except RuntimeWarning:
+            pass  # A warnings-as-errors policy must not cause a caller to retry.
 
 
 def _now():
@@ -198,7 +216,7 @@ def _decorate(fn, before, after):
             raise
         finally:
             _scope.reset(token)
-            _save(span)
+            _record(span)
 
     if inspect.iscoroutinefunction(inspect.unwrap(fn)):
 
@@ -277,17 +295,30 @@ def wrap_openai(client, *, agent=None):
         return span, effective
 
     def after(span, result):
+        try:
+            capture_completion(span, result)
+        except Exception:
+            span["error"] = "Incomplete model turn"
+
+    def capture_completion(span, result):
         if not hasattr(result, "choices") and hasattr(result, "parse"):
             result = result.parse()
-        message = result.choices[0].message
+        choice = result.choices[0]
+        message = choice.message
         calls = [
             {"name": c.function.name, "arguments": c.function.arguments} for c in message.tool_calls or []
         ]
+        expected = "tool_calls" if calls else "stop"
+        if len(result.choices) != 1 or getattr(choice, "finish_reason", expected) != expected:
+            span["error"] = "Incomplete or ambiguous model turn"
+        usage = getattr(result, "usage", None)
         span["response"] = {
             "content": message.content or "",
             "calls": calls,
             "latency_ms": _now() - span["started"],
-            "tokens": getattr(getattr(result, "usage", None), "total_tokens", None),
+            "tokens": getattr(usage, "total_tokens", None),
+            "output_tokens": getattr(usage, "completion_tokens", None),
+            "cost_usd": getattr(usage, "cost_usd", None),
         }
 
     api.create = _decorate(api.create, before, after)

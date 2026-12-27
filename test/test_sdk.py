@@ -26,7 +26,8 @@ def client(create):
 def completion():
     fn = SimpleNamespace(name="read", arguments='{"path":"VERSION"}')
     message = SimpleNamespace(content=None, tool_calls=[SimpleNamespace(function=fn)])
-    return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=SimpleNamespace(total_tokens=8))
+    usage = SimpleNamespace(total_tokens=8, cost_usd=0.005)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
 
 
 class AdapterTest(unittest.TestCase):
@@ -87,6 +88,7 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual([s["kind"] for s in spans], ["llm", "tool", "agent"])
         self.assertTrue(all(s["agent_id"] == "docs" for s in spans))
         self.assertEqual(spans[0]["parent_span_id"], spans[2]["span_id"])
+        self.assertEqual(spans[0]["response"]["cost_usd"], 0.005)
         self.assertEqual(spans[1]["parent_span_id"], spans[2]["span_id"])
         self.assertGreaterEqual(spans[1]["ended"], spans[1]["started"])
         self.cli(
@@ -245,3 +247,46 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual([_prepare("demo", q) for q in requests], data["applied"])
         self.assertEqual(data["applied"][0]["messages"][0]["content"], "Use toggle.\n\nFollow up.")
         self.assertEqual(data["applied"][2], requests[2])
+
+    def test_truncated_completions_fail_even_when_the_answer_contains_the_right_call(self):
+        for reason in ["length", "content_filter", "stop"]:
+            result = completion()
+            result.choices[0].finish_reason = reason
+            sdk = wrap_openai(client(lambda **_: result))
+            self.assertIs(sdk.chat.completions.create(
+                messages=[{"role": "user", "content": "Read version."}],
+                tools=[{"type": "function", "function": {"name": "read"}}],
+            ), result)
+            self.assertIn("incomplete", self.spans()[-1]["error"].lower())
+
+    def test_capture_failures_do_not_change_sync_or_async_behavior(self):
+        output = {}
+        output["self"] = output
+        effects = []
+        original = LookupError("original")
+
+        @eval_tool
+        def commit():
+            effects.append(1)
+            return output
+
+        @eval_agent
+        async def fail():
+            raise original
+
+        with self.assertWarnsRegex(RuntimeWarning, "Agent Healer"):
+            self.assertIs(commit(), output)
+        self.assertEqual(effects, [1])
+        self.assertTrue(self.spans()[0]["recording_error"])
+        with patch("agent_healer.sdk._save", side_effect=OSError("private")):
+            with self.assertWarns(RuntimeWarning), self.assertRaises(LookupError) as raised:
+                asyncio.run(fail())
+            self.assertIs(raised.exception, original)
+            with self.assertWarns(RuntimeWarning):
+                self.assertEqual(eval_tool(lambda: 4)(), 4)
+
+    def test_unrecognized_completion_does_not_break_the_business_client(self):
+        response = SimpleNamespace(choices=[])
+        sdk = wrap_openai(client(lambda **_: response))
+        self.assertIs(sdk.chat.completions.create(messages=[{"role": "user", "content":"Hello"}]), response)
+        self.assertIn("error", self.spans()[0])

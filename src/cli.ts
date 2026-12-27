@@ -1,16 +1,20 @@
 import { readFileSync, statSync, writeFileSync } from "node:fs";
-import { audit } from "./audit.js";
+import { audit, auditLines } from "./audit.js";
 import { doctor } from "./doctor.js";
+import { loadEvaluators, readRows } from "./input.js";
+import { comparisonOptions, usageLines } from "./metrics.js";
+import { compareExperiments, outputFile, type summarize } from "./experiment.js";
+import { digest } from "./context.js";
+import { runTasks } from "./runner.js";
 import { probe } from "./probe.js";
 import { parseArgs } from "node:util";
-import { Store, passedKey, readRules } from "./store.js";
+import { Store, readRules } from "./store.js";
 import { id, type Result } from "./protocol.js";
-import { requireCalls } from "./model.js";
-import { checkReplay, inference } from "./backend.js";
+import { inference } from "./backend.js";
 import { proxy } from "./proxy.js";
 import { flag, calibrate } from "./cases.js";
-import { runCase } from "./judge.js";
-import { heal, apply, batch } from "./heal.js";
+import { runSuite } from "./suite.js";
+import { heal, apply } from "./heal.js";
 import { clean, scrub } from "./privacy.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -21,9 +25,12 @@ healer init [--example]
 healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
 healer trace [last|trace_id]
 healer probe <checkpoints.json>
-healer audit <checkpoints.json> [--against baseline.json | --save CHECKPOINT_ID -m "reason" [--holdout]]
+healer run <tasks.jsonl> [--repeat N] [--model NAME] [--out run.json] [--timeout-ms N]
+  [--evaluator ./checks.mjs] -- <command> [args...]
+healer compare <baseline.json> <candidate.json> [--allow-model-change] [--max-increase tokens=20%]
+healer audit <checkpoints.json> [--evaluator ./checks.mjs] [--against baseline.json | --save CHECKPOINT_ID -m "reason" [--holdout]]
 healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME] [--holdout]
-healer test [case_id] [--recorded] [--smoke] [--repeat N]
+healer test [case_id] [--recorded] [--smoke] [--repeat N] [--out run.json]
 healer heal [case_id] [--recorded]
 healer apply
 healer calibrate <case_id> --flip -m "correction"
@@ -37,6 +44,9 @@ HEALER_OPENAI_BASE_URL, HEALER_OPENAI_MODEL and HEALER_OPENAI_API_KEY in the env
 doctor --live checks settings or login without calling a model.
 Use --json for structured output. --max-calls N caps model requests per command.
 --against fails on new regressions. Omit it to require every check to pass.
+For compare and audit --against, --allow-model-change permits different named models.
+--max-increase accepts tokens, output_tokens, cost_usd, tool_calls, steps or latency_ms (p95).
+run executes your command once per trial. It may call real models or change business state.
 --holdout reserves a case for the final check after a candidate passes development cases.
 --recorded grades the captured decision. heal rechecks the target live before proposing a change.
 Live test and heal restore redacted history from matching local recordings when available.
@@ -50,6 +60,32 @@ function positive(value: string | undefined, fallback?: number) {
 }
 function status(results: { pass: boolean }[]) {
   return results.filter((r) => r.pass).length + "/" + results.length;
+}
+function summaryLines(summary: ReturnType<typeof summarize>) {
+  const lines = [summary.consistent.passed + "/" + summary.consistent.total + " cases passed every trial"];
+  if (summary.tasks.total) {
+    const { decisions, outcomes, tasks } = summary;
+    if (decisions.total) lines.push(`${decisions.passed}/${decisions.total} decision checks passed`);
+    lines.push(`${outcomes.passed}/${outcomes.total} outcome checks passed`);
+    lines.push(`${tasks.passed}/${tasks.total} business tasks passed`);
+  }
+  if (summary.unstable.length) lines.push("Unstable · " + summary.unstable.join(", "));
+  for (const [name, metric] of Object.entries(summary.usage)) {
+    const field = name === "latency_ms" ? "p95" : "mean";
+    lines.push(
+      name +
+        " " +
+        field +
+        " · " +
+        Number(metric[field].toPrecision(6)) +
+        " (" +
+        metric.measured +
+        "/" +
+        summary.trials.total +
+        " measured)",
+    );
+  }
+  return lines;
 }
 function resultLine(r: Result) {
   return (
@@ -86,6 +122,12 @@ export async function main(argv: string[]) {
       "no-record": { type: "boolean" },
       "max-calls": { type: "string" },
       repeat: { type: "string" },
+      evaluator: { type: "string" },
+      "timeout-ms": { type: "string" },
+      "allow-model-change": { type: "boolean" },
+      "max-increase": { type: "string", multiple: true },
+      out: { type: "string" },
+      model: { type: "string" },
       step: { type: "string" },
       agent: { type: "string" },
       port: { type: "string" },
@@ -103,20 +145,34 @@ export async function main(argv: string[]) {
     console.log(help);
     return 0;
   }
+  const checks = ["message", "must-call", "args", "before", "forbid", "contains", "rubric", "max-calls"];
+  const comparison = ["allow-model-change", "max-increase"];
+  const allowed: Record<string, string[]> = {
+    init: ["example"],
+    doctor: ["live"],
+    proxy: ["agent", "port", "no-record", "max-calls"],
+    trace: [],
+    probe: [],
+    apply: [],
+    flag: [...checks, "agent", "step", "id", "holdout"],
+    calibrate: [...checks, "flip"],
+    run: ["timeout-ms", "evaluator", "repeat", "out", "model"],
+    compare: comparison,
+    audit: ["evaluator", "save", "holdout", "message", "against", ...(o.against ? comparison : [])],
+    test: ["repeat", "recorded", "smoke", "max-calls", "out"],
+    heal: ["max-calls", "recorded"],
+  };
+  if (!Object.hasOwn(allowed, action)) throw new Error("Unknown command. Use healer --help.");
   if (
-    extra.length ||
-    (o.example && action !== "init") ||
-    (o.live && action !== "doctor") ||
-    (o.save !== undefined && action !== "audit") ||
-    (o.against !== undefined && (action !== "audit" || !o.against || o.save !== undefined)) ||
-    (o.holdout && action !== "flag" && !(action === "audit" && o.save)) ||
-    (command.length && action !== "proxy") ||
-    (ref && ["init", "apply", "proxy"].includes(action))
+    Object.keys(o).some((key) => key !== "json" && !allowed[action].includes(key)) ||
+    extra.length !== (action === "compare" ? 1 : 0) ||
+    (o.against !== undefined && (!o.against || o.save !== undefined)) ||
+    (action === "audit" && (o.holdout || o.message !== undefined) && !o.save) ||
+    (sep >= 0 && !["proxy", "run"].includes(action)) ||
+    (ref !== undefined && ["init", "apply", "proxy", "doctor"].includes(action))
   )
     throw new Error("Unexpected argument. Use healer --help.");
   if (action === "doctor") {
-    if (ref || Object.keys(o).some((key) => key !== "json" && key !== "live"))
-      throw new Error("Use healer doctor [--live] [--json]");
     const start = Date.now();
     const data = doctor(!!o.live);
     const stats = { calls: 0, tokens: 0, elapsed_ms: Date.now() - start };
@@ -126,13 +182,78 @@ export async function main(argv: string[]) {
         console.log(status.toUpperCase() + " · " + name + " · " + detail);
     return data.some((c) => c.status === "error") ? 2 : 0;
   }
-  const read = (filename: string) => JSON.parse(readFileSync(filename, "utf8"));
+  if (action === "compare") {
+    if (!ref || !extra[0]) throw new Error("Use healer compare baseline.json candidate.json");
+    const report = compareExperiments(
+      readRows(ref),
+      readRows(extra[0]),
+      comparisonOptions(o["allow-model-change"], o["max-increase"]),
+    );
+    const root = process.cwd();
+    if (o.json)
+      console.log(JSON.stringify(report, (_, v) => (typeof v === "string" ? clean(v, root) : v), 2));
+    else {
+      const { baseline, candidate } = report;
+      if (report.models.every(Boolean)) console.log(clean("Models · " + report.models.join(" → "), root));
+      console.log(
+        baseline.trials.passed +
+          "/" +
+          baseline.trials.total +
+          " → " +
+          candidate.trials.passed +
+          "/" +
+          candidate.trials.total +
+          " trials passed",
+      );
+      for (const kind of ["improved", "regressed"] as const)
+        for (const [name, ids] of Object.entries(report[kind]))
+          if (ids.length) console.log(clean(name + " " + kind + " · " + ids.join(", "), root));
+      for (const line of usageLines(report)) console.log(line);
+      console.log(report.failed ? "Regression detected." : "No regressions.");
+    }
+    return report.failed ? 1 : 0;
+  }
+  if (action === "run") {
+    if (!ref || !command.length) throw new Error("Use healer run tasks.jsonl -- <command>");
+    const workspace = readRules();
+    const save = outputFile(o.out);
+    const report = await runTasks(workspace, readRows(ref), command, {
+      repeat: positive(o.repeat, 1),
+      model: o.model,
+      evaluatorHash: o.evaluator ? digest(readFileSync(o.evaluator, "utf8")) : undefined,
+      timeout: positive(o["timeout-ms"]),
+      evaluators: await loadEvaluators(o.evaluator),
+    });
+    save?.(report);
+    if (o.json) console.log(JSON.stringify(report, null, 2));
+    else {
+      for (const row of report.data) {
+        const failed = [
+          ...row.violations.map((name) => name + " (over limit)"),
+          ...row.outcomes.filter((r) => !r.pass).map((r) => r.name + (r.missing ? " (missing)" : "")),
+          ...row.decisions.filter((r) => !r.pass).map((r) => r.id + " (" + r.stage + ")"),
+        ];
+        console.log(
+          clean(
+            [
+              (row.pass ? "PASS " : "FAIL ") + row.task_id + (report.repeat > 1 ? " #" + row.trial : ""),
+              ...failed,
+            ].join(" · "),
+            workspace.root,
+          ),
+        );
+      }
+      console.log(status(report.data) + " trials passed");
+      for (const line of summaryLines(report.summary)) console.log(clean(line, workspace.root));
+    }
+    return report.failed ? 1 : 0;
+  }
   if (action === "probe") {
     if (!ref || Object.keys(o).some((key) => key !== "json"))
       throw new Error("Use healer probe <checkpoints.json> [--json]");
     const workspace = readRules();
     const start = Date.now();
-    const { data, summary } = probe(workspace, read(ref));
+    const { data, summary } = probe(workspace, readRows(ref));
     const { decisions, skipped, unchanged, contract, format, review } = summary;
     if (o.json) {
       const stats = { calls: 0, tokens: 0, elapsed_ms: Date.now() - start };
@@ -154,8 +275,39 @@ export async function main(argv: string[]) {
     }
     return 0;
   }
-  if (!["init", "proxy", "trace", "audit", "flag", "test", "heal", "apply", "calibrate"].includes(action))
-    throw new Error("Unknown command. Use healer --help.");
+  if (action === "audit") {
+    if (!ref) throw new Error("Use healer audit <checkpoints.json>");
+    const start = Date.now();
+    const store = o.save !== undefined ? new Store() : undefined;
+    try {
+      const workspace = store ?? readRules();
+      const report = await audit(workspace, undefined, readRows(ref), {
+        save: o.save,
+        message: o.message,
+        holdout: o.holdout,
+        against: o.against && readRows(o.against),
+        compare: comparisonOptions(o["allow-model-change"], o["max-increase"]),
+        evaluators: await loadEvaluators(o.evaluator),
+      });
+      if (o.json) {
+        const { results, outcomes, summary, comparison } = report;
+        const stats = { backend: "offline", calls: 0, tokens: 0, elapsed_ms: Date.now() - start };
+        console.log(
+          JSON.stringify(
+            scrub({ data: results, outcomes, summary, comparison, stats }, workspace.root),
+            null,
+            2,
+          ),
+        );
+      } else {
+        for (const line of auditLines(report)) console.log(clean(line, workspace.root));
+        if (o.save) console.log(clean("Saved .eval/cases/" + o.save + ".yaml", workspace.root));
+      }
+      return report.failed ? 1 : 0;
+    } finally {
+      store?.close();
+    }
+  }
   const store = new Store();
   try {
     const model = inference(store.config, positive(o["max-calls"], store.config.max_calls));
@@ -233,62 +385,6 @@ export async function main(argv: string[]) {
         !o["no-record"],
       );
     }
-    if (action === "audit") {
-      if (!ref) throw new Error("Use healer audit <checkpoints.json>");
-      const { results, summary, comparison, failed } = await audit(store, model, read(ref), {
-        save: o.save,
-        message: o.message,
-        holdout: o.holdout,
-        against: o.against && read(o.against),
-      });
-      const problems = results.filter((r) => !r.pass || r.task_passed === false);
-      const lines = problems.map(
-        (r) =>
-          r.id +
-          (r.stage === "setup"
-            ? " · setup FAIL · decision skipped"
-            : r.pass
-              ? " · decision PASS"
-              : " · decision FAIL") +
-          " · reported task " +
-          (r.task_passed === undefined ? "unknown" : r.task_passed ? "PASS" : "FAIL") +
-          (r.reasons.length ? " · " + r.reasons.join(" · ") : ""),
-      );
-      const missing = new Set(summary.missing_outcomes);
-      for (const key of summary.failed_outcomes)
-        lines.push(key + " · outcome FAIL" + (missing.has(key) ? " · missing" : ""));
-      for (const [key, label] of [
-        ["decisions", "decision checks"],
-        ["outcomes", "outcome checks"],
-        ["tasks", "tasks"],
-      ] as const) {
-        const current = summary[key],
-          before = comparison?.baseline[key];
-        const prefix = before ? `${before.passed}/${before.total} → ` : "";
-        if (current.total || before?.total)
-          lines.push(`${prefix}${current.passed}/${current.total} ${label} passed`);
-      }
-      const { decision_pass_task_fail: missed, decision_fail_task_pass: flagged } = summary.disagreements;
-      if (missed.length) lines.push("Decision passed, task failed: " + missed.join(", "));
-      if (flagged.length) lines.push("Decision failed, task passed: " + flagged.join(", "));
-      if (comparison) {
-        for (const kind of ["improved", "regressed"] as const)
-          for (const [group, ids] of Object.entries(comparison[kind]))
-            if (ids.length) {
-              const label =
-                group === "usage"
-                  ? kind === "regressed"
-                    ? "Usage not recorded"
-                    : "Usage added"
-                  : group + " " + kind;
-              lines.push(label + ": " + ids.join(", "));
-            }
-        lines.push(failed ? "Regression detected." : "No regressions.");
-      }
-      if (o.save) lines.push("Saved .eval/cases/" + o.save + ".yaml");
-      print(results, lines, { summary, comparison });
-      return failed ? 1 : 0;
-    }
     if (action === "trace") {
       const spans = store.trace(ref);
       let step = 0;
@@ -302,7 +398,11 @@ export async function main(argv: string[]) {
           " · " +
           s.kind +
           " " +
-          (s.error ? "failed" : s.response?.calls.map((t) => t.name).join(", ") || s.name || "reply") +
+          (s.recording_error
+            ? "incomplete recording"
+            : s.error
+              ? "failed"
+              : s.response?.calls.map((t) => t.name).join(", ") || s.name || "reply") +
           " · " +
           s.span_id,
       );
@@ -341,30 +441,27 @@ export async function main(argv: string[]) {
       return 0;
     }
     if (action === "test") {
-      const cases = store.cases().filter((c) => (!ref || c.id === ref) && (!o.smoke || c.tier === "smoke"));
-      if (!cases.length) throw new Error("No matching cases.");
       const repeat = positive(o.repeat, 1)!;
-      if (repeat > 1 && o.recorded) throw new Error("Repeated trials require live inference.");
-      if (!o.recorded) {
-        checkReplay(model, cases);
-        requireCalls(model, repeat * cases.length, "Decision replay");
-      }
-      const results = await batch(
-        cases.flatMap((c) => Array.from({ length: repeat }, () => c)),
-        (c) => runCase(store, model, c, { recorded: o.recorded, fresh: repeat > 1 }),
+      const { results, summary, pass } = await runSuite(store, model, ref, {
+        repeat,
+        smoke: o.smoke,
+        recorded: o.recorded,
+        out: o.out,
+      });
+      print(
+        results,
+        [
+          ...results.map(resultLine),
+          results.every((r) => r.scope === "recorded-trace")
+            ? "Recorded trace checked. Business outcome not verified."
+            : "Decision checks only or incomplete trace. Full task not verified.",
+          status(results) +
+            " passed" +
+            (repeat > 1 ? " · pass^" + repeat + " " + (pass ? "PASS" : "FAIL") : ""),
+          ...summaryLines(summary),
+        ],
+        { summary },
       );
-      const pass = results.every((r) => r.pass);
-      for (const c of cases)
-        if (results.filter((r) => r.id === c.id).every((r) => r.pass)) store.set(passedKey(c), true);
-      print(results, [
-        ...results.map(resultLine),
-        results.every((r) => r.scope === "recorded-trace")
-          ? "Recorded trace checked. Business outcome not verified."
-          : "Decision checks only or incomplete trace. Full task not verified.",
-        status(results) +
-          " passed" +
-          (repeat > 1 ? " · pass^" + repeat + " " + (pass ? "PASS" : "FAIL") : ""),
-      ]);
       return pass ? 0 : 1;
     }
     if (action === "heal") {

@@ -331,3 +331,45 @@ test("incompatible native text recordings remain offline-auditable without sendi
   assert.match((await run(["test", "storage"], 2)).stderr, /storage/);
   assert.equal(sent.length, 0);
 });
+
+test("live repeats measure independent trials, preserve explicit costs and compare named models", async (t) => {
+  let attempt = 0;
+  const { root, report, run, save, sent } = await setup(t, ({ model }) => {
+    const small = model === "fixture-small";
+    const result = completion(small && ++attempt === 2 ? "pending" : "READY");
+    if (model === "unknown-usage") delete result.usage;
+    else result.usage.cost_usd = small ? 0.01 : 0.02;
+    return result;
+  });
+  await save();
+  const runModel = (model, status = 0) =>
+    report(["test", "status", "--repeat", "3", "--out", model + ".json"], status, {
+      HEALER_OPENAI_MODEL: model,
+    });
+  const first = await runModel("fixture-small", 1);
+  assert.equal(first.stats.calls, 3);
+  assert.equal(first.summary.trials.passed, 2);
+  assert.deepEqual(first.summary.unstable, ["status"]);
+  assert.equal(first.summary.usage.tokens.total, 18);
+  assert.equal(first.summary.usage.cost_usd.total, 0.03);
+  const next = await runModel("fixture-large");
+  assert.equal(next.summary.consistent.passed, 1);
+  const compare = ["compare", "fixture-small.json", "fixture-large.json"];
+  await run(compare, 2);
+  const allowed = [...compare, "--allow-model-change"];
+  assert.deepEqual((await report(allowed)).improved.decisions, ["status/status"]);
+  const limited = await report([...allowed, "--max-increase", "cost_usd=10%"], 1);
+  assert.deepEqual(limited.exceeded, ["cost_usd"]);
+  assert.equal(limited.usage.cost_usd.change_pct, 100);
+  const absent = await runModel("unknown-usage");
+  assert.equal(absent.stats.tokens, undefined);
+  assert.equal(absent.summary.usage.tokens, undefined);
+  assert.equal(absent.summary.usage.cost_usd, undefined);
+  const missing = ["compare", "fixture-large.json", "unknown-usage.json", "--allow-model-change"];
+  assert.ok((await report(missing, 1)).regressed.usage.includes("status/cost_usd"));
+  await run([...missing, "--max-increase", "cost_usd=0%"], 2);
+  await run(["test", "--out", "missing-directory/result.json"], 2);
+  assert.equal(sent.length, 9);
+  const saved = readFileSync(join(root, "fixture-small.json"), "utf8");
+  assert.doesNotMatch(saved, /pending|READY|Report status|credential|127\.0\.0\.1/);
+});

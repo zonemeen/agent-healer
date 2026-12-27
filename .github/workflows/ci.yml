@@ -48,7 +48,16 @@ jobs:
           pnpm add -D "$RUNNER_TEMP"/agent-healer-*.tgz
           node --input-type=module -e 'import { wrapOpenAI } from "agent-healer"'
           node --input-type=commonjs -e 'require("agent-healer")'
+          node --input-type=module -e 'import { evaluate, compare } from "agent-healer/eval"
+            const rows = [{task_id:"add", outcomes:{sum:{expected:3, actual:3}}}]
+            if (evaluate(rows).failed || compare(rows, rows).failed) process.exit(1)'
+          node --input-type=commonjs -e 'require("agent-healer/eval")'
           pnpm exec healer doctor
+          examples=node_modules/agent-healer/examples
+          pnpm exec healer run "$examples/tasks.jsonl" --out before.json -- python3 "$examples/fulfillment.py"
+          pnpm exec healer run "$examples/tasks.jsonl" --out after.json -- python3 "$examples/fulfillment.py"
+          pnpm exec healer compare before.json after.json
+          test ! -e .eval
           pnpm exec healer init --example
           pnpm exec healer audit .eval/example.json
           pnpm exec healer probe .eval/example.json

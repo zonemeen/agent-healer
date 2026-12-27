@@ -14,11 +14,15 @@ const initial = () => ({
 });
 function persist(span: Span, root?: string) {
   if (span.kind === "tool") span.ended = now();
-  const store = new Store(root);
   try {
-    store.saveSpan(span);
-  } finally {
-    store.close();
+    const store = new Store(root);
+    try {
+      store.record(span);
+    } finally {
+      store.close();
+    }
+  } catch {
+    process.emitWarning("Agent Healer could not save the local trace.");
   }
 }
 function wrap(kind: "agent" | "tool", name: string) {
@@ -89,8 +93,15 @@ function observe(pending: any, span: Span, root: string) {
     if (recorded) return;
     recorded = true;
     try {
-      const m = result?.choices?.[0]?.message;
+      const choice = result?.choices?.[0];
+      const m = choice?.message;
       if (error !== undefined || !m) span.error = String(error ?? "Missing completion message");
+      else if (result.choices.length !== 1) span.error = "Ambiguous model turn";
+      else if (
+        "finish_reason" in choice &&
+        choice.finish_reason !== (m.tool_calls?.length ? "tool_calls" : "stop")
+      )
+        span.error = "Incomplete model turn";
       if (m)
         span.response = {
           content: m.content ?? "",
@@ -100,11 +111,13 @@ function observe(pending: any, span: Span, root: string) {
           })),
           tokens: result.usage?.total_tokens,
           output_tokens: result.usage?.completion_tokens,
+          cost_usd: result.usage?.cost_usd,
           latency_ms: Date.now() - span.started,
         };
       persist(span, root);
     } catch {
       // A local recording fault must not mask an API error or cause a caller to retry a successful action.
+      persist({ ...span, recording_error: true }, root);
       process.emitWarning("Agent Healer could not save the completion to the local trace.");
     }
   }
@@ -187,7 +200,7 @@ export function wrapOpenAI<T extends { chat: { completions: { create: Function }
       try {
         return observe(original(req, ...params), span, store.root);
       } catch (error) {
-        store.saveSpan({ ...span, error: String(error) });
+        store.record({ ...span, error: String(error) });
         throw error;
       }
     } catch (error) {

@@ -43,6 +43,7 @@ export const decisionSchema = z.strictObject({
 export type Decision = z.infer<typeof decisionSchema> & {
   tokens?: number;
   output_tokens?: number;
+  cost_usd?: number;
   latency_ms?: number;
 };
 export interface Span {
@@ -62,6 +63,7 @@ export interface Span {
   input?: unknown;
   output?: unknown;
   error?: string;
+  recording_error?: boolean;
   commit?: string;
 }
 const toolCheck = z.strictObject({
@@ -116,6 +118,7 @@ export interface Result {
   pass: boolean;
   stage: "invariant" | "outcome" | "rubric" | "passed";
   reasons: string[];
+  issues?: string[];
   decision: Decision;
   evidence?: { question: string; yes: boolean; span_id: string; quote: string }[];
   cached?: boolean;
@@ -132,7 +135,7 @@ export interface Inference {
     instruction: string,
     data: unknown,
     schema: z.ZodType<T>,
-  ): Promise<{ value: T; tokens: number; output_tokens?: number; latency_ms: number }>;
+  ): Promise<{ value: T; tokens?: number; output_tokens?: number; latency_ms: number }>;
 }
 export const toolsOf = (req: Request) => req.tools?.map((t) => t.function.name) ?? [];
 export function getText(content: unknown) {
@@ -144,4 +147,25 @@ export function getText(content: unknown) {
 }
 export function userText(req: Request) {
   return getText(req.messages.findLast((m) => m.role === "user")?.content);
+}
+
+// Some native CLI workloads change behavior when wrapped in the chat decision schema.
+const nativeInput = z.strictObject({
+  model: z.string().min(1),
+  reasoning_effort: z.string().min(1),
+  messages: z.tuple([
+    z.strictObject({ role: z.literal("system"), content: z.string().min(1) }),
+    z.strictObject({ role: z.literal("user"), content: z.string().min(1) }),
+  ]),
+});
+export function textInput(req: Request, live = true) {
+  const parsed = nativeInput.safeParse(req);
+  if (!parsed.success)
+    throw new Error(
+      "codex-text requires a model, reasoning_effort and exactly two text messages (system, user) without tools or other parameters",
+    );
+  if (live && (req.model !== "gpt-6.2-sol" || req.reasoning_effort !== "high"))
+    throw new Error("codex-text replay requires gpt-6.2-sol / high. Other recordings are audit-only.");
+  const [system, user] = parsed.data.messages;
+  return [system.content, user.content] as const;
 }

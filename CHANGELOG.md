@@ -1,0 +1,25 @@
+# Changes since 0.2.0
+
+These milestones are included in the local 0.5.0 build. No intermediate release is required.
+
+## 0.2.1
+
+- Check YAML cases and imported checkpoints against the same tool and JSON Schema rules. Invalid edits fail before live replay.
+- Reject incomplete model turns and stale tool receipts. A recording fault preserves the original tool result or exception. Incomplete recordings fail trace verification.
+- Recheck previously approved patches with the updated verification rules.
+
+## 0.3.0
+
+- Import `evaluate`, `compare` and the `Evaluator` type from `agent-healer/eval`. Deterministic evaluation works without SQLite or a provider.
+- Supply named sync or async outcome graders. Offline `audit` only creates a workspace when saving a case.
+
+## 0.4.0
+
+- Run a JSON or JSONL dataset with `healer run tasks.jsonl -- <command>`. Each trial starts a fresh worker. Grade independent business evidence, decisions and budgets separately.
+- Load trusted graders explicitly with `--evaluator`. The [order example](examples/fulfillment.py) detects duplicate commits even when the reply looks correct.
+
+## 0.5.0
+
+- Save trial records with `run --out` or `test --out`. Inspect per-case stability, usage coverage, explicit dollar costs and tail latency.
+- Use `healer compare` for experiments or `audit --against` for source records. Allow named model changes explicitly and gate percentage increases per metric.
+- Treat lost evidence and new rule failures as regressions, including on cases that already failed. Keep missing usage distinct from zero.

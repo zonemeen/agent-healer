@@ -1,5 +1,5 @@
-import { grade } from "./audit.js";
-import { checkRules, type SchemaCache } from "./judge.js";
+import { grade } from "./core.js";
+import { checkRules, type SchemaCache } from "./rules.js";
 import type { Decision, Result } from "./protocol.js";
 import type { RuleContext } from "./store.js";
 
@@ -38,7 +38,10 @@ function container(text: string): unknown {
 
 export function probe(store: RuleContext, input: unknown) {
   const schemas: SchemaCache = new Map();
-  const { rows, results } = grade(store, input, schemas);
+  const {
+    rows,
+    report: { results },
+  } = grade(store, input, schemas);
   const skipped = new Set(results.filter((r) => !r.pass).map((r) => r.id));
   const unchanged: string[] = [];
   const data: Variant[] = [];

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Codex, requireCalls } from "./model.js";
+import { checkTokenCounts } from "./metrics.js";
 import { maskKey } from "./privacy.js";
 import { digest } from "./store.js";
 import type { Case, Config, Decision, Inference, Request } from "./protocol.js";
@@ -44,6 +45,7 @@ const completion = z.object({
       total_tokens: count.optional(),
       completion_tokens: count.optional(),
       prompt_tokens: count.optional(),
+      cost_usd: z.number().nonnegative().nullish(),
     })
     .nullish(),
 });
@@ -73,7 +75,7 @@ class Compatible implements Inference {
   readonly #key = process.env.HEALER_OPENAI_API_KEY;
   readonly identity = digest([this.backend, this.#base, this.modelName]);
   calls = 0;
-  tokens = 0;
+  tokens: number | undefined = 0;
   constructor(
     private timeout: number,
     public limit: number,
@@ -143,10 +145,16 @@ class Compatible implements Inference {
       (usage?.prompt_tokens != null && output_tokens != null
         ? usage.prompt_tokens + output_tokens
         : undefined);
-    if (tokens != null && output_tokens != null && output_tokens > tokens)
-      throw new Error("Inconsistent token counts.");
-    this.tokens += tokens ?? 0;
-    return { content: message.content ?? "", calls, tokens, output_tokens, latency_ms: Date.now() - start };
+    checkTokenCounts({ tokens, output_tokens }, "Chat Completions");
+    this.tokens = this.tokens != null && tokens != null ? this.tokens + tokens : undefined;
+    return {
+      content: message.content ?? "",
+      calls,
+      tokens,
+      output_tokens,
+      cost_usd: usage?.cost_usd ?? undefined,
+      latency_ms: Date.now() - start,
+    };
   }
 
   async query<T>(instruction: string, data: unknown, schema: z.ZodType<T>) {
@@ -169,7 +177,7 @@ class Compatible implements Inference {
       const value = schema.parse(JSON.parse(answer.content));
       return {
         value,
-        tokens: answer.tokens ?? 0,
+        tokens: answer.tokens,
         output_tokens: answer.output_tokens,
         latency_ms: answer.latency_ms!,
       };

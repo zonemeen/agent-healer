@@ -6,10 +6,10 @@ For deterministic checks, set `HEALER_BACKEND=offline` when running the CLI. The
 
 ## Record an existing client
 
-Install the [release wheel](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0) in your project's virtual environment. Keep the OpenAI client and provider settings you already use.
+Install the Python directory from this checkout into your project's virtual environment. Keep the OpenAI client and provider settings you already use.
 
 ```sh
-uv pip install https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent_healer-0.2.0-py3-none-any.whl
+uv pip install /path/to/agent-healer/python
 ```
 
 ```python
@@ -21,5 +21,32 @@ client = wrap_openai(existing_client)
 Make a non-streaming `client.chat.completions.create(...)` call as usual. Sync and async calls are supported. To group steps, decorate your entry function with `@eval_agent` and tools with `@eval_tool` from `agent_healer`. For LangChain and LangGraph, the optional `langchain` extra provides `agent_healer.langchain.HealerCallback`.
 
 Run `healer trace last` in the same directory or set `HEALER_ROOT` to a shared test directory. Raw requests and replies may be stored in `.eval/local.db`. Keep the database private and use test data. The recorder never submits your traces to a hosted evaluation dashboard.
+
+## Run a complete Python task
+
+The Node CLI can also run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
+
+```json
+{"task_id":"packing","input":{"boxes":3,"each":9},"expected":{"units":27}}
+```
+
+Save the adapter as `worker.py`. In a real adapter, invoke the agent and read back the resulting state from your test system.
+
+```python
+import json
+import sys
+
+task = json.load(sys.stdin)
+order = task["input"]
+print(json.dumps({"actual": {"units": order["boxes"] * order["each"]}}))
+```
+
+```sh
+healer run tasks.jsonl --repeat 3 --out before.json -- python3 worker.py
+healer run tasks.jsonl --repeat 3 --out after.json -- python3 worker.py
+healer compare before.json after.json
+```
+
+Each trial runs a new process and passes only `task_id` and `input` on stdin. The adapter can use `HEALER_MODEL` set by `--model` and return optional `usage` with tokens and explicit `cost_usd`. Keep stdout for one JSON result. Use a test environment and clean up side effects between trials. Offline mode still executes the command.
 
 [English guide](https://github.com/zonemeen/agent-healer#readme) · [中文接入指南](https://github.com/zonemeen/agent-healer/blob/main/README.zh-CN.md)
