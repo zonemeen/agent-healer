@@ -12,9 +12,9 @@ const initial = () => ({
   agent_id: process.env.HEALER_AGENT_ID || "main",
   trace_id: process.env.HEALER_TRACE_ID || randomUUID(),
 });
-function persist(span: Span) {
+function persist(span: Span, root?: string) {
   if (span.kind === "tool") span.ended = now();
-  const store = new Store();
+  const store = new Store(root);
   try {
     store.saveSpan(span);
   } finally {
@@ -80,19 +80,101 @@ export function bindPrompt(agent: string, file: string): string {
   }
 }
 
+// OpenAI parses lazily. Observe the path the caller chooses, never await a second
+// copy of the same SDK promise (which would consume the raw response).
+function observe(pending: any, span: Span, root: string) {
+  let recorded = false;
+  let unparsed: unknown;
+  function finish(result: any, error?: unknown) {
+    if (recorded) return;
+    recorded = true;
+    try {
+      const m = result?.choices?.[0]?.message;
+      if (error !== undefined || !m) span.error = String(error ?? "Missing completion message");
+      if (m)
+        span.response = {
+          content: m.content ?? "",
+          calls: (m.tool_calls ?? []).map((c: any) => ({
+            name: c.function.name,
+            arguments: c.function.arguments,
+          })),
+          tokens: result.usage?.total_tokens,
+          output_tokens: result.usage?.completion_tokens,
+          latency_ms: Date.now() - span.started,
+        };
+      persist(span, root);
+    } catch {
+      // A local recording fault must not mask an API error or cause a caller to retry a successful action.
+      process.emitWarning("Agent Healer could not save the completion to the local trace.");
+    }
+  }
+  async function captureRaw(response: Response) {
+    try {
+      finish(await response.clone().json());
+    } catch (error) {
+      finish(undefined, error);
+    }
+  }
+  const success = (value: any) => {
+    finish(value);
+    return value;
+  };
+  const failure = (error: unknown) => {
+    finish(unparsed, error);
+    throw error;
+  };
+  function watch(p: any): any {
+    if (typeof p?.asResponse !== "function") return Promise.resolve(p).then(success, failure);
+    return new Proxy(p, {
+      get(target, key) {
+        if (key === "then" || key === "catch" || key === "finally")
+          return (...args: unknown[]) => target.then(success, failure)[key](...args);
+        if (key === "withResponse")
+          return () =>
+            target.withResponse().then((r: any) => {
+              finish(r.data);
+              return r;
+            }, failure);
+        if (key === "asResponse")
+          return () =>
+            target.asResponse().then((r: Response) => {
+              // Headers can arrive long before the body. Never delay or drain the caller's response.
+              if (!recorded && !r.bodyUsed) void captureRaw(r);
+              return r;
+            }, failure);
+        // Chat.parse chains a new lazy APIPromise instead of awaiting this one.
+        if (key === "_thenUnwrap" && typeof target[key] === "function")
+          return (transform: Function) =>
+            watch(
+              target[key]((value: any, ...args: unknown[]) => {
+                unparsed = value; // Retain the completion if structured parsing rejects it.
+                return transform(value, ...args);
+              }),
+            );
+        return target[key];
+      },
+    });
+  }
+  return watch(pending);
+}
+
 // Wrap the public chat.completions resource once. Keep the rest of the SDK intact.
 const wrapped = new WeakSet<object>();
 export function wrapOpenAI<T extends { chat: { completions: { create: Function } } }>(client: T): T {
   const api = client.chat.completions;
   if (wrapped.has(api) || process.env.HEALER_PROXY_RECORD === "1") return client;
   const original = api.create.bind(api);
-  api.create = async (input: unknown, ...params: unknown[]) => {
+  api.create = (input: unknown, ...params: any[]) => {
     const scope = context.getStore() ?? initial();
-    const store = new Store();
+    let store: Store | undefined;
     try {
-      const raw = request.parse(input);
+      store = new Store();
+      const options = params[0];
+      const override = options && Object.hasOwn(options, "body");
+      const raw = request.parse(override ? options.body : input);
       const req = prepare(store, scope.agent_id, raw);
       if (req.stream) throw new Error("For streaming, use healer proxy instead of wrapOpenAI.");
+      if (override) params[0] = { ...options, body: req };
       const span: Span = {
         v: 1,
         kind: "llm",
@@ -103,23 +185,18 @@ export function wrapOpenAI<T extends { chat: { completions: { create: Function }
         ...snapshots(raw, req),
       };
       try {
-        const result = await original(req, ...params);
-        const m = result.choices[0].message;
-        span.response = {
-          content: m.content ?? "",
-          calls: (m.tool_calls ?? []).map((c: any) => c.function),
-          tokens: result.usage?.total_tokens,
-          latency_ms: Date.now() - span.started,
-        };
-        return result;
-      } catch (err) {
-        span.error = String(err);
-        throw err;
-      } finally {
-        store.saveSpan(span);
+        return observe(original(req, ...params), span, store.root);
+      } catch (error) {
+        store.saveSpan({ ...span, error: String(error) });
+        throw error;
       }
+    } catch (error) {
+      // Local validation failed before dispatch. All entry points must see the same rejection.
+      const rejected = Promise.reject(error);
+      const same = () => rejected;
+      return Object.assign(rejected, { withResponse: same, asResponse: same, _thenUnwrap: same });
     } finally {
-      store.close();
+      store?.close();
     }
   };
   wrapped.add(api);

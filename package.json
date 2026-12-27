@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "openai": "7.82.1",
     "prettier": "^3.10.3",
     "typescript": "5.9.3"
   }
