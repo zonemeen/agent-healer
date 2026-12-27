@@ -95,7 +95,7 @@ healer trace last --json
 | [LangChain / LangGraph](examples/support.py) | Use `callback.instrument(model)` and pass `config={"callbacks": [callback]}` to record nodes, tools and model turns. |
 | [Pi](examples/pi.mjs) | Load `dist/pi.js`. The read-only example uses a temporary configuration and enables only the `read` tool. |
 
-To route an instrumented agent through Codex while its SDK or extension handles recording and rules, use `healer proxy --no-record -- <command>`. The proxy handles text and function tools. It emits SSE chunks after the turn completes. Native Responses, Anthropic and multimodal requests are unsupported.
+To route an instrumented agent through Codex while its SDK or extension handles recording and rules, use `healer proxy --no-record -- <command>`. The live proxy supports Chat Completions text and function tools. It emits SSE chunks after the turn completes.
 
 For a function with a fixed set of required string fields, the Codex adapter accepts an argument object and serializes it once. This preserves nested quotes and newlines in generated files. Optional, dynamic or mixed fields keep the JSON string format. Recorded calls still use the Chat Completions format.
 
@@ -120,11 +120,42 @@ All three commands intentionally exit with `1`. The first answer gives the corre
 - For plain Codex CLI generation use `replay: "codex-text"` with exactly the model, reasoning effort and two text messages shown in the example. Include the complete system instructions. Tools, media and response wrappers are unsupported in this mode. Other models and efforts can be audited offline. Native replay requires `gpt-6.2-sol` and `high`. Omit `replay` for ordinary chat requests.
 - Save each variation you want to protect. Failed cases sharing the same agent, task ID and identical checks each need three fresh passes during repair. Already passing cases remain regression checks. A verified decision still needs a full rerun in the original application before adoption.
 
+### Compare task outcomes
+
+Read actual values from the application, such as returned rows, a saved file or an action log. Set expectations from a separate source. Add an observation to the same JSON array as the decisions, or use observations alone.
+
+```json
+[
+  {
+    "task_id": "packing",
+    "outcomes": {
+      "units": { "expected": 27, "actual": 27 },
+      "events": { "expected": ["approved", "shipped"], "actual": ["shipped", "approved"] }
+    }
+  }
+]
+```
+
+From the repository root after `pnpm build`, compare the [candidate](examples/outcomes-after.json) with the [baseline](examples/outcomes-before.json).
+
+```sh
+./bin/healer audit examples/outcomes-after.json --against examples/outcomes-before.json
+```
+
+Both runs pass 1/2 checks. The candidate fixes `packing/units` but ships before approval, so `packing/events` regresses and the command exits with `1`. With `--against`, `0` means no new failures. Omit that option to require all checks to pass. Invalid or unpaired data returns `2`.
+
+- Use a unique outcome name within a task. Values must match exactly, including JSON types and array order. A missing `actual` fails, even when `expected` is `null`. A named task needs every supplied outcome and any reported `task_passed` to pass. Decision checks are scored separately.
+- Keep checkpoint IDs, task IDs, agents, user messages, model settings, tool schemas, checks and expected values stable across both runs. Instructions, tool descriptions and intermediate results may change. With observations alone, the runner must ensure identical inputs. Pairing cannot establish that two runs were independent.
+- `--json` keeps decisions in `data`. See `summary` for scores, missing evidence and disagreements between decisions and tasks. `comparison` lists improvements and regressions, including lost evidence and new setup or safety failures. Outcome values stay out of reports and saved cases. Save an individual decision in a separate command.
+
+**Other recording formats.** Set a checkpoint's `protocol` to `responses` for OpenAI Responses or `anthropic` for Anthropic Messages and supply the [native request and completed response](test/recordings.test.mjs). Offline audit supports text and function calls with inline history. Supply the final response after streaming. Media, server-side history, built-in tools and provider-specific replay or `--save` are unsupported. No provider login is needed.
+
 ## Command reference
 
 | Command | Behavior |
 | --- | --- |
 | `healer audit checkpoints.json` | Check existing decisions offline. Add `--save ID -m "reason"` to keep one case. |
+| `healer audit new.json --against old.json` | Compare paired runs offline and fail on any regression. |
 | `healer trace last --json` | Inspect a redacted trace. Replace `last` with a specific trace ID when several tasks share a workspace. |
 | `healer flag last -m "feedback"` | Create a case from feedback. Use `--step 2` or `--agent NAME` to resolve ambiguity. |
 | `healer test [case_id]` | Request a fresh decision for one case or the whole suite. Use `--recorded` to grade the original local recording. Semantic checks can still call the model. |
@@ -138,9 +169,10 @@ All three commands intentionally exit with `1`. The first answer gives the corre
 
 ### How verification works
 
-1. Healer checks budgets, repeated errors, prohibited actions and tool schemas. It then evaluates tool names, typed arguments, ordering, literal text and JSON output. A semantic rubric requires a verdict with a span ID and a supporting quote for each question.
+1. Healer checks budgets, repeated errors, prohibited actions and tool schemas. It then evaluates tool names, typed arguments, ordering, literal text and JSON output. Each positive semantic verdict must cite the span ID and quote the current answer or one of its outgoing calls. Earlier tool results provide context only.
 2. `heal` checks the original input without a patch. If a shortened case passes, it can restore redacted context from the matching local trace and try again. If the failure cannot be reproduced, the pending patch is cleared.
 3. Healer tries up to two changes to a prompt, tool description or keyword-triggered skill. For a runtime problem it can recommend a code change for a developer. Each proposed patch must pass three fresh target trials and a replay of all previously passing cases. `verified` can coexist with older failures, which `heal --json` lists under `remaining`.
+4. Reserve independent inputs with `healer flag last --holdout -m "reason"`, `healer audit file.json --save ID --holdout -m "reason"` or `tier: holdout` in YAML. During `heal`, these cases stay out of diagnosis and retries. The first candidate to clear development checks gets one fresh trial per holdout. A failure ends the run without a diff or an applicable change. Full `healer test` includes holdouts. `--smoke` skips them.
 
 If a tool writes both plans and deliverables, narrow the second action in YAML. With `must_call_before: {tool: read, before_tool: patch, before_args_match: "Add File: outputs/"}`, the agent may save a plan first. Adding an output file still requires a successful read. The match is a literal substring of serialized arguments. The host still enforces file permissions.
 
@@ -151,7 +183,7 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 - **Local files.** `.eval/config.yaml` sets budgets, denied tools and prompt mappings. Review `.eval/cases/`, `.eval/tool-overrides.yaml`, `.eval/rules/` and `.eval/skills/` before sharing them. Keep `.eval/local.db` and its SQLite sidecar files private. They can contain original requests, responses and patch evidence.
 - **Prompt changes.** Use `bindPrompt("orders", "system.md")` or `bind_prompt("orders", "system.md")` to bind a workspace `.md` or `.txt` file. Symlinks are rejected. Standalone rules, tool descriptions and [skills](examples/skills/pi/rule-a48ba4a30e/SKILL.md) need an active proxy, wrapper or extension to load them. Skill triggers match one to five literal phrases in the latest user message, ignoring case.
 - **Live requests.** Healer uses `codex exec` with your ChatGPT login. Messages, prior tool results, tool definitions and relevant diagnostic evidence can leave the machine. Healer attempts to mask common secrets, personal details and local paths, but redaction can miss values or change behavior. Use test data and limited permissions. A real agent can execute tools and change state.
-- **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases, a successful first repair needs at least `2N + 3` live calls or `N + 4` with a recorded baseline. Each additional failing variation of the target costs two more calls per attempt. Context restoration, semantic grading and retries can cost more.
+- **Call limits.** The default is 32 calls per command. Set `--max-calls N` to adjust it. For `N` cases including `H` holdouts, a successful first repair needs at least `2N − H + 3` live calls or `N + 4` with a recorded baseline. Each additional failing development variation of the target costs two more calls per attempt. Context restoration, semantic grading and retries can cost more.
 
 ## What we tested
 
@@ -160,6 +192,7 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 | [Initial evaluation](docs/validation-v0.1.1.md) | 17 complete tasks and 3 isolated node scenarios passed across six groups, including Pi, LangChain, a TypeScript order agent and PydanticAI. [Run evidence](docs/verification-v0.1.1.json) |
 | [Expanded evaluation](docs/expanded-validation.md) | **59/68** business checks passed on the first run across eight groups. Six Chinese airline FAQ cases and three approval flows failed. After isolated changes, all **19/19** checks in those two groups passed. The other 49 retained their original results. |
 | [Additional checks](docs/expanded-evidence.json) | Eight representative scenarios passed three trials each. Twelve generated SQL queries matched independent results on ten datasets each. |
+| [Offline comparison test](test/expanded.test.mjs) | Rechecks 283 archived outcomes on 68 tasks. Reversing the comparison flags all nine known regressions with zero model calls. |
 
 The approval runtime still emitted `agent.error` during interruptions. Some decisions passed while the actual workflow failed. For approvals, inspect the action log. For file edits and database queries, check the resulting state or returned rows.
 

@@ -388,3 +388,47 @@ test("three recorded failing executions remain visible after the model drops ear
   assert.equal(r.pass, false);
   assert.match(r.reasons.join(" "), /three times/);
 });
+
+test("a receipt alone does not prove the decision included the result", async (t) => {
+  const store = workspace(t);
+  const req = request("What is the version?");
+  req.messages.push({ role: "tool", content: "Version 42" });
+  const c = fixture({ rubric: ["Does the answer mention the version?"] }, req);
+  const model = fake({
+    judge: ({ span_id }) => ({ answers: [{ span_id, yes: true, quote: "Version 42" }] }),
+  });
+  await assert.rejects(judge(store, model, c, req, answer("Not available")), /unverifiable/);
+  assert.equal((await judge(store, model, c, req, answer("Version 42"))).pass, true);
+});
+
+test("restoring a recorded conversation preserves previously earned regression protection", async (t) => {
+  const s = workspace(t);
+  const example = await contextCase(s);
+  const { passedKey } = await import("../dist/store.js");
+  s.set(passedKey(example), true);
+  record(s, request("another task"), answer("wrong"));
+  await flag(s, fake(), "last", "Answer OK", { id: "other", contains: "OK" });
+  const m = fake({
+    doctor: () => plan(),
+    decision: (q) =>
+      answer(
+        q.messages.at(-1).content === "another task" && q.messages[0].content.includes("Always check")
+          ? "OK"
+          : "wrong",
+      ),
+  });
+  const r = await heal(s, m, "other", true);
+  assert.deepEqual(r.protected, [example.id]);
+  assert.equal(r.status, "rejected");
+  assert.throws(() => apply(s));
+});
+
+test("a copy of the training request is not an independent holdout", async (t) => {
+  const s = workspace(t);
+  const c = fixture({ contains: ["one"] });
+  s.saveCase(c);
+  s.saveCase({ ...c, id: "second", tier: "holdout", checks: { contains: ["two"] } });
+  const model = fake();
+  await assert.rejects(heal(s, model), /duplicate holdout/i);
+  assert.equal(model.count, 0);
+});

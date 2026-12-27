@@ -99,7 +99,7 @@ export const caseSchema = z.strictObject({
     step: z.int().positive(),
     commit: z.string().optional(),
   }),
-  tier: z.enum(["smoke", "full"]).default("smoke"),
+  tier: z.enum(["smoke", "full", "holdout"]).default("smoke"),
   cluster: z.string(),
   request,
   checks: checksSchema,

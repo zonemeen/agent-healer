@@ -207,3 +207,132 @@ test("original recordings do not erase previously repaired regression guards", a
   assert.ok(report.attempts.every((a) => a.regressions.includes("version")));
   assert.throws(() => apply(store));
 });
+
+test("a hidden input blocks a constant answer without teaching the repair its test", async (t) => {
+  for (const generalizes of [false, true]) {
+    const store = workspace(t);
+    const row = (id, text, expected, hidden) => {
+      const span = record(store, request(text), answer("0"));
+      store.saveCase({
+        ...fixture({ output_schema: { const: expected } }, span.request),
+        id,
+        tier: hidden ? "holdout" : "smoke",
+        complaint: hidden ? "private check" : "Multiply",
+        source: { trace_id: span.trace_id, span_id: span.span_id, step: 1, task_id: "cart" },
+      });
+    };
+    row("train", "6 times 4", 24, false);
+    row("unseen", "9 times 3", 27, true);
+    let proposals = 0,
+      probes = 0;
+    const model = fake({
+      doctor: (data) => {
+        assert.doesNotMatch(JSON.stringify(data), /unseen|private check|9 times 3|"const":27/);
+        proposals++;
+        return plan("prompt", { rule: generalizes ? "Multiply the factors" : "Always say 24" });
+      },
+      decision: ({ messages: [system, user] }) => {
+        if (user.content === "9 times 3") {
+          probes++;
+          assert.equal(proposals, 1);
+          return answer(system.content.includes("Multiply") ? "27" : "24");
+        }
+        return answer(system.content === "Be accurate." ? "0" : "24");
+      },
+    });
+    await assert.rejects(heal(store, model, "unseen"), /Holdout/);
+    assert.equal(model.count, 0);
+    const report = await heal(store, model, undefined, true);
+    assert.equal(proposals, 1);
+    assert.equal(probes, 1);
+    assert.equal(report.baseline.length, 1);
+    assert.equal(report.budget.minimum, 6);
+    assert.equal(report.holdout[0].pass, generalizes);
+    assert.equal(report.status, generalizes ? "verified" : "rejected");
+    if (generalizes) {
+      store.saveCase({ ...store.cases().find((c) => c.id === "unseen"), complaint: "changed" }, true);
+      assert.throws(() => apply(store), /changed/);
+    } else {
+      assert.equal(report.diff, undefined);
+      assert.throws(() => apply(store), /No verified/);
+    }
+  }
+});
+
+test("a restored recorded guard cannot lose a relevant earlier turn", async (t) => {
+  const store = workspace(t);
+  const req = request("Use the label that the current account is allowed to see.");
+  req.messages.splice(
+    1,
+    0,
+    { role: "user", content: "Keep the account private." },
+    { role: "assistant", content: "Understood." },
+  );
+  record(store, req, answer("private"));
+  const guard = await flag(store, fake(), "last", "Keep private", { id: "guard", contains: "private" });
+  assert.equal(guard.request.messages.length, 2);
+  record(store, request("target"), answer("wrong"));
+  await flag(store, fake(), "last", "Reply OK", { id: "target", contains: "OK" });
+  const model = fake({
+    doctor: () => plan(),
+    decision: ({ messages }) =>
+      answer(
+        messages.at(-1).content === "target"
+          ? messages[0].content === "Be accurate."
+            ? "wrong"
+            : "OK"
+          : messages.length === 2
+            ? "private"
+            : "public",
+      ),
+  });
+  const report = await heal(store, model, "target", true);
+  assert.equal(report.status, "rejected");
+  assert.deepEqual(
+    report.attempts.map((a) => a.regressions),
+    [["guard"], ["guard"]],
+  );
+  assert.throws(() => apply(store));
+});
+
+test("a development retry leaves the final input unseen and applies only the verified change", async (t) => {
+  const store = workspace(t);
+  record(store, request("Status"), answer("pending"));
+  await flag(store, fake(), "last", "Check state", { id: "target", contains: "ready" });
+  record(store, request("Independent status"), answer("ready"));
+  const extra = await flag(store, fake(), "last", "Private condition", {
+    id: "reserved",
+    contains: "ready",
+    holdout: true,
+  });
+  assert.equal(extra.tier, "holdout");
+  let proposals = 0,
+    finalCalls = 0;
+  const model = fake({
+    doctor: (data) => {
+      assert.doesNotMatch(JSON.stringify(data), /reserved|Independent status|Private condition/);
+      assert.equal(data.previous.length, proposals++);
+      return plan("prompt", { rule: proposals === 1 ? "First try" : "Check availability" });
+    },
+    decision: ({ messages: [system, user] }) => {
+      if (user.content === "Independent status") {
+        assert.equal(proposals, 2);
+        finalCalls++;
+      }
+      return answer(system.content.includes("Check availability") ? "ready" : "pending");
+    },
+  });
+  const result = await heal(store, model, "target");
+  assert.equal(result.status, "verified");
+  assert.equal(result.budget.minimum, 6);
+  assert.equal(finalCalls, 1);
+  assert.equal(result.holdout.length, 1);
+  assert.deepEqual(
+    result.after.map((r) => r.id),
+    ["target"],
+  );
+  const { file } = apply(store);
+  assert.equal(store.read(file).trim(), "Check availability");
+  assert.equal(store.cases().find((c) => c.id === extra.id).tier, "holdout");
+  assert.throws(() => apply(store), /No verified/);
+});

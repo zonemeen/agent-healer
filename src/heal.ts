@@ -54,6 +54,7 @@ export interface Report {
   protected: string[];
   baseline: Result[];
   attempts: Attempt[];
+  holdout?: Result[];
   after?: Result[];
   diff?: string;
 }
@@ -92,16 +93,29 @@ export async function heal(
   const run = randomUUID();
   store.set("pending", null);
   store.set("active", run);
-  const cases = store.cases();
-  if (!cases.length) throw new Error('No cases. Record a decision and run healer flag last -m "...".');
+  const all = store.cases();
+  if (!all.length) throw new Error('No cases. Record a decision and run healer flag last -m "...".');
+  const holdout = all.filter((c) => c.tier === "holdout");
+  const cases = all.filter((c) => c.tier !== "holdout");
+  if (!cases.length || holdout.some((c) => c.id === targetId))
+    throw new Error("Holdout cases can only verify a candidate. Choose a development case.");
   if (targetId && !cases.some((c) => c.id === targetId)) throw new Error("Unknown case: " + targetId);
+  if (holdout.length) {
+    const key = (c: Case) => digest([c.agent_id, (restore(store, c) ?? c).request]);
+    const seen = new Set(cases.map(key));
+    for (const c of holdout) {
+      const input = key(c);
+      if (seen.has(input)) throw new Error("Duplicate holdout input: " + c.id);
+      seen.add(input);
+    }
+  }
   const controls = recorded ? 1 : cases.length;
-  const retry_minimum = 1 + 3 + cases.length - 1;
-  const rubric_cases = cases.filter((c) => c.checks.rubric?.length).length;
+  const retry_minimum = 1 + 3 + all.length - 1;
+  const rubric_cases = all.filter((c) => c.checks.rubric?.length).length;
   const minimum = controls + retry_minimum;
   const budget = { minimum, controls, rubric_cases, retry_minimum };
   requireCalls(model, minimum, "One repair attempt");
-  const hash = stateHash(store, cases);
+  const hash = stateHash(store, all);
   const baseline = await batch(cases, (c) => runCase(store, model, c, { recorded }));
   const report: Report = {
     budget,
@@ -137,12 +151,14 @@ export async function heal(
   const failed = report.reproduction!;
   report.target = target.id;
   report.status = "rejected";
-  const others = cases.filter((c) => c.id !== target.id);
   const passing = new Set(baseline.filter((r) => r.pass && r.id !== target.id).map((r) => r.id));
-  for (const c of others) {
-    // Carry forward v0.1.0 marks when the old case is still available.
-    if (store.get(passedKey(c)) || store.get("passed:" + digest(c))) passing.add(c.id);
-  }
+  // Look up historical passes using the saved case, before restoring the original conversation.
+  const others = cases
+    .filter((c) => c.id !== target.id)
+    .map((c) => {
+      if (store.get(passedKey(c)) || store.get("passed:" + digest(c))) passing.add(c.id);
+      return recorded ? (restore(store, c) ?? c) : c;
+    });
   report.protected = [...passing];
   const context = (c: Case) => ({ id: c.id, complaint: c.complaint, checks: c.checks });
   // A task can have several inputs with the same contract. An existing miss on
@@ -218,6 +234,14 @@ export async function heal(
         })),
       });
       continue;
+    }
+    // Only the first candidate to clear the public cases sees this final test.
+    // Never feed a holdout failure back into diagnosis or a second attempt.
+    if (holdout.length) {
+      report.holdout = await batch(holdout, (c) =>
+        runCase(store, model, restore(store, c) ?? c, { patch, fresh: true }),
+      );
+      if (report.holdout.some((result) => !result.pass)) return report;
     }
     if (hash !== stateHash(store, store.cases()) || run !== store.get("active"))
       throw new Error("Inputs changed during validation. Run heal again.");

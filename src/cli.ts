@@ -15,8 +15,8 @@ const help = `Agent Healer 0.1.1  ·  Codex gpt-6.2-sol / high
 healer init
 healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
 healer trace [last|trace_id]
-healer audit <checkpoints.json> [--save CHECKPOINT_ID -m "reason"]
-healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME]
+healer audit <checkpoints.json> [--against baseline.json | --save CHECKPOINT_ID -m "reason" [--holdout]]
+healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME] [--holdout]
 healer test [case_id] [--recorded] [--smoke] [--repeat N]
 healer heal [case_id] [--recorded]
 healer apply
@@ -27,6 +27,8 @@ Optional explicit checks for flag and calibrate
   --forbid TOOL  --contains TEXT  --rubric QUESTION (repeatable)
 
 Use --json for structured output. --max-calls N caps Codex requests per command.
+--against fails on new regressions. Omit it to require every check to pass.
+--holdout reserves a case for the final check after a candidate passes development cases.
 --recorded grades the captured decision. heal rechecks the target live before proposing a change.
 --no-record delegates recording and rule injection to the SDK/extension.
 Without a command, proxy prints the local OpenAI endpoint and ephemeral key.`;
@@ -63,8 +65,10 @@ export async function main(argv: string[]) {
       help: { type: "boolean", short: "h" },
       json: { type: "boolean" },
       smoke: { type: "boolean" },
+      holdout: { type: "boolean" },
       recorded: { type: "boolean" },
       save: { type: "string" },
+      against: { type: "string" },
       flip: { type: "boolean" },
       "no-record": { type: "boolean" },
       "max-calls": { type: "string" },
@@ -89,6 +93,8 @@ export async function main(argv: string[]) {
   if (
     extra.length ||
     (o.save !== undefined && action !== "audit") ||
+    (o.against !== undefined && (action !== "audit" || !o.against || o.save !== undefined)) ||
+    (o.holdout && action !== "flag" && !(action === "audit" && o.save)) ||
     (command.length && action !== "proxy") ||
     (ref && ["init", "apply", "proxy"].includes(action))
   )
@@ -98,7 +104,7 @@ export async function main(argv: string[]) {
   const store = new Store();
   const model = new Codex(store.config, positive(o["max-calls"], store.config.max_calls));
   const start = Date.now();
-  const print = (data: unknown, lines: string[]) => {
+  const print = (data: unknown, lines: string[], details?: object) => {
     const stats = {
       model: store.config.model,
       effort: store.config.effort,
@@ -106,7 +112,7 @@ export async function main(argv: string[]) {
       tokens: model.tokens,
       elapsed_ms: Date.now() - start,
     };
-    if (o.json) console.log(JSON.stringify(scrub({ data, stats }, store.root), null, 2));
+    if (o.json) console.log(JSON.stringify(scrub({ data, stats, ...details }, store.root), null, 2));
     else {
       for (const line of lines) console.log(clean(line, store.root));
       if (stats.calls)
@@ -144,40 +150,52 @@ export async function main(argv: string[]) {
     }
     if (action === "audit") {
       if (!ref) throw new Error("Use healer audit <checkpoints.json>");
-      const { results, tasks } = await audit(
-        store,
-        model,
-        JSON.parse(readFileSync(ref, "utf8")),
-        o.save,
-        o.message,
+      const read = (filename: string) => JSON.parse(readFileSync(filename, "utf8"));
+      const { results, summary, comparison, failed } = await audit(store, model, read(ref), {
+        save: o.save,
+        message: o.message,
+        holdout: o.holdout,
+        against: o.against && read(o.against),
+      });
+      const problems = results.filter((r) => !r.pass || r.task_passed === false);
+      const lines = problems.map(
+        (r) =>
+          r.id +
+          (r.stage === "setup"
+            ? " · setup FAIL · decision skipped"
+            : r.pass
+              ? " · decision PASS"
+              : " · decision FAIL") +
+          " · reported task " +
+          (r.task_passed === undefined ? "unknown" : r.task_passed ? "PASS" : "FAIL") +
+          (r.reasons.length ? " · " + r.reasons.join(" · ") : ""),
       );
-      const failed = results.filter((r) => !r.pass || r.task_passed === false);
-      const graded = results.filter((r) => r.stage !== "setup");
-      print(results, [
-        ...failed.map(
-          (r) =>
-            r.id +
-            (r.stage === "setup"
-              ? " · setup FAIL · decision skipped"
-              : r.pass
-                ? " · decision PASS"
-                : " · decision FAIL") +
-            " · reported task " +
-            (r.task_passed === undefined ? "unknown" : r.task_passed ? "PASS" : "FAIL") +
-            (r.reasons.length ? " · " + r.reasons.join(" · ") : ""),
-        ),
-        status(graded) + " decision checks passed",
-        ...(tasks.size
-          ? [
-              Array.from(tasks.values()).filter(Boolean).length +
-                "/" +
-                tasks.size +
-                " named tasks passed (reported by caller)",
-            ]
-          : []),
-        ...(o.save ? ["Saved .eval/cases/" + o.save + ".yaml"] : []),
-      ]);
-      return failed.length ? 1 : 0;
+      const missing = new Set(summary.missing_outcomes);
+      for (const key of summary.failed_outcomes)
+        lines.push(key + " · outcome FAIL" + (missing.has(key) ? " · missing" : ""));
+      for (const [key, label] of [
+        ["decisions", "decision checks"],
+        ["outcomes", "outcome checks"],
+        ["tasks", "tasks"],
+      ] as const) {
+        const current = summary[key],
+          before = comparison?.baseline[key];
+        const prefix = before ? `${before.passed}/${before.total} → ` : "";
+        if (current.total || before?.total)
+          lines.push(`${prefix}${current.passed}/${current.total} ${label} passed`);
+      }
+      const { decision_pass_task_fail: missed, decision_fail_task_pass: flagged } = summary.disagreements;
+      if (missed.length) lines.push("Decision passed, task failed: " + missed.join(", "));
+      if (flagged.length) lines.push("Decision failed, task passed: " + flagged.join(", "));
+      if (comparison) {
+        for (const kind of ["improved", "regressed"] as const)
+          for (const [group, ids] of Object.entries(comparison[kind]))
+            if (ids.length) lines.push(group + " " + kind + ": " + ids.join(", "));
+        lines.push(failed ? "Regression detected." : "No regressions.");
+      }
+      if (o.save) lines.push("Saved .eval/cases/" + o.save + ".yaml");
+      print(results, lines, { summary, comparison });
+      return failed ? 1 : 0;
     }
     if (action === "trace") {
       const spans = store.trace(ref);
@@ -203,6 +221,7 @@ export async function main(argv: string[]) {
       if (!o.message?.trim()) throw new Error("Describe the behavior with -m");
       const options = {
         id: o.id,
+        holdout: o.holdout,
         step: positive(o.step),
         agent: o.agent,
         must: o["must-call"],
@@ -277,6 +296,12 @@ export async function main(argv: string[]) {
         if (a.trials.length) lines.push("pass^3 " + status(a.trials));
         for (const trial of a.trials) if (!trial.pass) lines.push(resultLine(trial));
         if (a.regressions.length) lines.push("Regressions: " + a.regressions.join(", "));
+      }
+      if (report.holdout) {
+        lines.push(
+          "Holdout " + status(report.holdout),
+          ...report.holdout.filter((r) => !r.pass).map(resultLine),
+        );
       }
       if (report.diff && report.after) {
         const count = report.protected.length;

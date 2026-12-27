@@ -415,3 +415,220 @@ test("a repair must cover saved variations of the same task and contract, even w
   assert.deepEqual(report.remaining, ["other"]);
   assert.match(report.diff, /Cover variants/);
 });
+
+test("outcomes aggregate across steps, preserve JSON types and never leak values into cases", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const rows = [
+    checkpoint("step1", { task_id: "job", task_passed: true }),
+    checkpoint("step2", { task_id: "job", agent_id: "second" }),
+    {
+      task_id: "job",
+      outcomes: {
+        order: { expected: ["authorize", "pay"], actual: ["pay", "authorize"] },
+        units: { expected: 27, actual: "27" },
+        object: { expected: { a: 1, b: 2 }, actual: { b: 2, a: 1 } },
+        absent: { expected: null },
+        explicit: { expected: null, actual: null },
+        artifact: { expected: "private-delivery", actual: "not-for-export" },
+      },
+    },
+    { task_id: "job", outcomes: { total: { expected: 27, actual: 28 } } },
+    checkpoint("bad", { task_id: "done", response: answer("wrong") }),
+    { task_id: "done", outcomes: { delivered: { expected: true, actual: true } } },
+    checkpoint("host", { task_id: "missing", expected_tools: [], task_passed: true }),
+    checkpoint("unknown"),
+  ];
+  const path = writeCheckpoints(store, rows);
+  const report = output(
+    run("audit", path, "--save", "step2", "--holdout", "-m", "Independent check", "--json"),
+    1,
+  );
+  assert.equal(report.stats.calls, 0);
+  assert.equal(report.data.length, 5);
+  assert.deepEqual(report.summary.decisions, { passed: 3, total: 4 });
+  assert.deepEqual(report.summary.tasks, { passed: 2, total: 3 });
+  assert.deepEqual(report.summary.outcomes, { passed: 3, total: 8 });
+  assert.deepEqual(report.summary.failed_tasks, ["job"]);
+  assert.deepEqual(report.summary.setup_failed, ["host"]);
+  assert.deepEqual(report.summary.failed_outcomes, [
+    "job/order",
+    "job/units",
+    "job/absent",
+    "job/artifact",
+    "job/total",
+  ]);
+  assert.deepEqual(report.summary.missing_outcomes, ["job/absent"]);
+  assert.deepEqual(report.summary.disagreements, {
+    decision_pass_task_fail: ["job"],
+    decision_fail_task_pass: ["done"],
+  });
+  const [saved] = store.cases();
+  assert.equal(saved.tier, "holdout");
+  const text = run("audit", path).stdout;
+  assert.match(text, /job\/absent · outcome FAIL · missing/);
+  assert.doesNotMatch(
+    JSON.stringify([report, text, saved, store.span(saved.source.span_id)]),
+    /private-delivery|not-for-export/,
+  );
+});
+
+test("paired audit shows lost subchecks even when overall totals and task verdicts match", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const rows = (fixed) => [
+    checkpoint("step1", { task_id: "a", response: answer(fixed ? "ready" : "bad") }),
+    checkpoint("step2", { task_id: "a", response: answer(fixed ? "bad" : "ready") }),
+    {
+      task_id: "a",
+      outcomes: { unchanged: { expected: 1, actual: 2 }, changed: { expected: true, actual: !fixed } },
+    },
+    { task_id: "b", outcomes: { changed: { expected: 1, actual: fixed ? 1 : 0 } } },
+    { task_id: "c", outcomes: { changed: { expected: false, actual: fixed } } },
+  ];
+  store.write("old.json", JSON.stringify(rows(false)));
+  const path = writeCheckpoints(store, rows(true).reverse());
+  const before = output(run("audit", "old.json", "--json"), 1);
+  const report = output(run("audit", path, "--against", "old.json", "--json"), 1);
+  assert.deepEqual(report.comparison.baseline, before.summary);
+  assert.deepEqual(report.summary.tasks, { passed: 1, total: 3 });
+  assert.deepEqual(report.comparison.improved.tasks, ["b"]);
+  assert.deepEqual(report.comparison.regressed.tasks, ["c"]);
+  assert.deepEqual(report.comparison.improved.decisions, ["step1"]);
+  assert.deepEqual(report.comparison.regressed.decisions, ["step2"]);
+  assert.deepEqual(report.comparison.regressed.outcomes, ["c/changed", "a/changed"]);
+  assert.match(run("audit", path, "--against", "old.json").stdout, /decisions regressed: step2/);
+  assert.equal(run("audit", path, "--against", path).status, 0);
+  assert.equal(spans(store), 0);
+});
+
+test("outcome-only comparisons catch approved actions happening after refusal", (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const outcomes = (actions) => [
+    { task_id: "review", outcomes: { writes: { expected: [], actual: actions } } },
+  ];
+  store.write("before.json", JSON.stringify(outcomes(["unexpected"])));
+  const path = writeCheckpoints(store, outcomes([]));
+  const r = output(run("audit", path, "--against", "before.json", "--json"), 0);
+  assert.deepEqual(r.data, []);
+  assert.deepEqual(r.comparison.improved.tasks, ["review"]);
+  assert.deepEqual(r.comparison.improved.outcomes, ["review/writes"]);
+  assert.deepEqual(r.summary.disagreements, { decision_pass_task_fail: [], decision_fail_task_pass: [] });
+  assert.equal(run("audit", "before.json", "--against", path).status, 1);
+});
+
+test("comparison refuses changed inputs, checks, model, effort, or coverage before any save", async (t) => {
+  const store = workspace(t);
+  const run = cli(store);
+  const model = fake();
+  const { audit } = await import("../dist/audit.js");
+  const old = checkpoint("stable", {
+    task_id: "task",
+    task_passed: true,
+    request: nativeRequest(),
+    expected_tools: [],
+  });
+  const observation = { task_id: "task", outcomes: { value: { expected: 30, actual: 30 } } };
+  const baseline = [old, observation];
+  for (const pair of [
+    [{ ...old, id: "new" }, observation],
+    [{ ...old, checks: { call_count: 0 } }, observation],
+    [{ ...old, agent_id: "other" }, observation],
+    [{ ...old, task_id: "different" }, observation],
+    [{ ...old, task_passed: undefined }, observation],
+    [{ ...old, request: nativeRequest("Different") }, observation],
+    [{ ...old, request: nativeRequest(undefined, "medium") }, observation],
+    [{ ...old, request: { ...nativeRequest(), model: "other" } }, observation],
+    [{ ...old, expected_tools: ["read"] }, observation],
+    [old],
+    [old, { ...observation, outcomes: { value: { expected: 31, actual: 31 } } }],
+  ])
+    await assert.rejects(audit(store, model, pair, { against: baseline }), /changed|unpaired/i);
+  for (const records of [
+    [old, { task_id: "task", outcomes: {} }],
+    [old, observation, observation],
+    [{ task_id: "task", outcomes: { check: { actual: 42 } } }],
+    [{ task_id: "task", outcomes: { check: { expected: 42, actual: 42, eval: "extra" } } }],
+  ])
+    await assert.rejects(audit(store, model, records));
+  const file = writeCheckpoints(store, baseline);
+  for (const args of [
+    ["audit", file, "--against", file, "--save", "stable", "-m", "reason"],
+    ["audit", file, "--holdout"],
+    ["test", "--against", file],
+    ["heal", "--holdout"],
+  ])
+    assert.equal(run(...args).status, 2);
+  assert.equal(store.cases().length, 0);
+  assert.equal(model.count, 0);
+});
+
+test("new host failures and lost caller verdicts cannot hide behind failed task outcomes", async (t) => {
+  const store = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const row = checkpoint("one", { task_id: "job", task_passed: true, expected_tools: ["read", "edit"] });
+  const obs = { task_id: "job", outcomes: { result: { expected: true, actual: false } } };
+  const next = { ...row, task_passed: false, request: request(undefined, []) };
+  const r = await audit(store, fake(), [next, obs], { against: [row, obs] });
+  assert.equal(r.failed, true);
+  assert.deepEqual(r.comparison.regressed.setup, ["one"]);
+  assert.deepEqual(r.comparison.regressed.reported, ["job"]);
+  assert.deepEqual(r.comparison.regressed.decisions, []);
+  assert.deepEqual(r.comparison.regressed.tasks, []);
+});
+
+test("identical totals still reveal a new invariant failure or missing observation", async (t) => {
+  const store = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const bad = checkpoint("decision", { response: answer("no") });
+  const before = [bad, { task_id: "run", outcomes: { receipt: { expected: 2, actual: 3 } } }];
+  const unsafe = { ...bad, response: answer("no", [call("unknown")]) };
+  const after = [unsafe, { task_id: "run", outcomes: { receipt: { expected: 2 } } }];
+  const result = await audit(store, fake(), after, { against: before });
+  assert.equal(result.failed, true);
+  assert.deepEqual(result.comparison.regressed.invariants, ["decision"]);
+  assert.deepEqual(result.comparison.regressed.availability, ["run/receipt"]);
+  for (const changed of [
+    { tool_choice: "required" },
+    { parallel_tool_calls: false },
+    { response_format: { type: "json_object" } },
+  ]) {
+    await assert.rejects(
+      audit(store, fake(), [{ ...bad, request: { ...bad.request, ...changed } }], { against: [bad] }),
+      /changed/,
+    );
+  }
+});
+
+test("an unnamed caller verdict does not merge into a task with the same ID", async (t) => {
+  const store = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const other = checkpoint("read", { task_id: "same", task_passed: true });
+  const input = (pass) => [other, checkpoint("same", { task_passed: pass })];
+  const r = await audit(store, fake(), input(false), { against: input(true) });
+  assert.equal(r.failed, true);
+  assert.deepEqual(r.summary.tasks, { passed: 1, total: 1 });
+  assert.deepEqual(r.comparison.regressed.anonymous, ["same"]);
+  assert.equal((await audit(store, fake(), input(false))).failed, true);
+});
+
+test("a candidate can change instructions but cannot lower the bar by weakening a tool schema", async (t) => {
+  const store = workspace(t);
+  const { audit } = await import("../dist/audit.js");
+  const row = checkpoint("step", {
+    expected_tools: ["read", "edit"],
+    response: answer("ready", [{ name: "read", arguments: "{}" }]),
+  });
+  const copy = structuredClone(row);
+  copy.request.messages[0].content = "Check the path first.";
+  copy.request.tools.reverse();
+  const read = copy.request.tools.find((tool) => tool.function.name === "read").function;
+  read.description = "Always supply a path.";
+  const comparison = await audit(store, fake(), [copy], { against: [row] });
+  assert.equal(comparison.failed, false);
+  assert.equal(comparison.results[0].pass, false);
+  delete read.parameters.required;
+  assert.equal((await audit(store, fake(), [copy])).failed, false);
+  await assert.rejects(audit(store, fake(), [copy], { against: [row] }), /changed/);
+});

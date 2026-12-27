@@ -15,6 +15,7 @@ import { clean, slice, scrub } from "./privacy.js";
 
 type Turn = Span & { step: number; request: Request; response: NonNullable<Span["response"]> };
 export type FlagOptions = {
+  holdout?: boolean;
   id?: string;
   step?: number;
   agent?: string;
@@ -227,6 +228,7 @@ export async function flag(
   const checks = scrub(compiled.checks, store.root);
   refineArgs(checks, req);
   const c = buildCase(store, turn, complaint, checks, options.id);
+  if (options.holdout) c.tier = "holdout";
   store.saveCase(c);
   return c;
 }

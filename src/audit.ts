@@ -2,16 +2,18 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { checksSchema, decisionSchema, id, request, toolsOf, type Inference } from "./protocol.js";
+import { normalizeRecording } from "./recordings.js";
 import { textInput } from "./model.js";
 import { compileSchema, judge } from "./judge.js";
 import { buildCase, validateChecks } from "./cases.js";
 import { clean, scrub } from "./privacy.js";
-import type { Store } from "./store.js";
+import { digest, type Store } from "./store.js";
 
-// One checkpoint per row. The caller's task verdict may describe a much larger workflow.
+// The caller's task verdict can span several agents and checkpoints.
 const checkpoint = z.strictObject({
   id,
   agent_id: id,
+  protocol: z.enum(["responses", "anthropic"]).optional(),
   request,
   expected_tools: z.array(z.string().min(1)).optional(),
   replay: z.literal("codex-text").optional(),
@@ -25,61 +27,214 @@ const checkpoint = z.strictObject({
   task_passed: z.boolean().optional(),
 });
 
-export async function audit(store: Store, model: Inference, input: unknown, save?: string, message?: string) {
-  const rows = z.array(checkpoint).min(1).parse(input);
-  if (new Set(rows.map((r) => r.id)).size !== rows.length) throw new Error("Duplicate checkpoint id");
-  const selected = rows.find((r) => r.id === save);
+// An independent observation can describe an entire run. Never make it a model instruction.
+const observation = z.strictObject({
+  task_id: id,
+  outcomes: z
+    .record(id, z.strictObject({ expected: z.json(), actual: z.json().optional() }))
+    .refine((items) => Object.keys(items).length > 0, "Expected at least one outcome"),
+});
+const records = z.array(z.preprocess(normalizeRecording, z.union([checkpoint, observation]))).min(1);
+type Verdicts = Map<string, boolean>;
+type Contract = { input: string; tools?: string };
+function totals(items: Verdicts) {
+  return { passed: [...items.values()].filter(Boolean).length, total: items.size };
+}
+
+async function checkDecision(store: Store, model: Inference, row: z.infer<typeof checkpoint>) {
+  if (row.replay) {
+    if (row.protocol) throw new Error("Provider recordings are audit-only");
+    textInput(row.request, false);
+    if (row.response.calls.length) throw new Error("codex-text cannot replay tool calls");
+  }
+  const { checks, request } = row;
+  const actual = toolsOf(request);
+  const expected = row.expected_tools;
+  if (new Set(actual).size !== actual.length || (expected && new Set(expected).size !== expected.length))
+    throw new Error("Duplicate tool name at " + row.id);
+  validateChecks(checks, expected ?? actual, 1);
+  if (checks.output_schema) compileSchema(checks.output_schema);
+  for (const rule of [...(checks.must_call ?? []), checks.must_call_before])
+    if (typeof rule === "object" && rule.args_schema) compileSchema(rule.args_schema);
+  for (const tool of request.tools ?? [])
+    if (tool.function.parameters) compileSchema(tool.function.parameters);
+  // A missing or unexpected tool must be fixed by the host before grading the model.
+  const setupErrors = expected
+    ? [
+        ...expected.filter((t) => !actual.includes(t)).map((t) => "Missing tool: " + t),
+        ...actual.filter((t) => !expected.includes(t)).map((t) => "Unexpected tool: " + t),
+      ]
+    : [];
+  const { pass, stage, reasons } = setupErrors.length
+    ? { pass: false, stage: "setup", reasons: setupErrors }
+    : await judge(store, model, row, request, row.response);
+  return {
+    id: row.id,
+    agent_id: row.agent_id,
+    protocol: row.protocol,
+    pass,
+    stage,
+    reasons,
+    task_id: row.task_id,
+    task_passed: row.task_passed,
+    replay: row.replay,
+    model: request.model,
+    reasoning_effort: request.reasoning_effort,
+  };
+}
+
+// Keep the user input and grading conditions fixed. A candidate can change
+// instructions, tool descriptions and intermediate results.
+function decisionContract(row: z.infer<typeof checkpoint>, configured: boolean): Contract {
+  const r = row.request;
+  return {
+    input: digest([
+      row.agent_id,
+      row.protocol,
+      row.task_id,
+      row.checks,
+      row.replay,
+      row.expected_tools?.toSorted(),
+      r.model,
+      r.reasoning_effort,
+      r.tool_choice,
+      r.response_format,
+      r.parallel_tool_calls,
+      r.temperature,
+      r.top_p,
+      r.top_k,
+      r.seed,
+      r.stop,
+      r.max_tokens,
+      r.max_completion_tokens,
+      r.messages.filter((m) => m.role === "user"),
+    ]),
+    // If a tool is missing, report the setup failure instead of comparing schemas.
+    tools: configured
+      ? digest(Object.fromEntries((r.tools ?? []).map(({ function: f }) => [f.name, f.parameters ?? null])))
+      : undefined,
+  };
+}
+
+async function grade(store: Store, model: Inference, input: unknown) {
+  const rows = records.parse(input);
+  const results = [];
+  const contracts = new Map<string, Contract>();
+  const reported: Verdicts = new Map();
+  const anonymous: Verdicts = new Map();
+  const decisions: Verdicts = new Map();
+  const tasks: Verdicts = new Map();
+  const outcomes: Verdicts = new Map();
+  const setup: Verdicts = new Map();
+  const invariants: Verdicts = new Map();
+  const availability: Verdicts = new Map();
+  const byTask: Verdicts = new Map();
+  for (const row of rows) {
+    if ("outcomes" in row) {
+      for (const [name, pair] of Object.entries(row.outcomes)) {
+        const key = row.task_id + "/" + name;
+        if (outcomes.has(key)) throw new Error("Duplicate outcome: " + key);
+        contracts.set(key, { input: digest(pair.expected) });
+        const pass = isDeepStrictEqual(pair.actual, pair.expected);
+        availability.set(key, pair.actual !== undefined);
+        outcomes.set(key, pass);
+        tasks.set(row.task_id, pass && tasks.get(row.task_id) !== false);
+      }
+      continue;
+    }
+    if (contracts.has(row.id)) throw new Error("Duplicate checkpoint id: " + row.id);
+    const task = row.task_id;
+    if (!task && row.task_passed !== undefined) anonymous.set(row.id, row.task_passed);
+    if (task && row.task_passed !== undefined) {
+      if (reported.has(task) && reported.get(task) !== row.task_passed)
+        throw new Error("Conflicting task results for " + task);
+      reported.set(task, row.task_passed);
+    }
+    const result = await checkDecision(store, model, row);
+    results.push(result);
+    const { pass, stage } = result;
+    contracts.set(row.id, decisionContract(row, stage !== "setup"));
+    setup.set(row.id, stage !== "setup");
+    if (stage !== "setup") {
+      decisions.set(row.id, pass);
+      invariants.set(row.id, stage !== "invariant");
+    }
+    if (task) byTask.set(task, pass && byTask.get(task) !== false);
+  }
+
+  const hasObservations = new Set(tasks.keys());
+  for (const [task, pass] of reported) tasks.set(task, pass && tasks.get(task) !== false);
+  const skipped = new Set(results.filter((r) => r.stage === "setup").map((r) => r.task_id));
+  const disagreements = { decision_pass_task_fail: [] as string[], decision_fail_task_pass: [] as string[] };
+  for (const [task, pass] of tasks) {
+    if (!byTask.has(task) || skipped.has(task) || pass === byTask.get(task)) continue;
+    (pass ? disagreements.decision_fail_task_pass : disagreements.decision_pass_task_fail).push(task);
+  }
+  const failures = (items: Verdicts) => [...items.keys()].filter((k) => !items.get(k));
+  const summary = {
+    decisions: totals(decisions),
+    tasks: totals(tasks),
+    outcomes: totals(outcomes),
+    setup_failed: failures(setup),
+    failed_tasks: failures(tasks),
+    failed_outcomes: failures(outcomes),
+    missing_outcomes: failures(availability),
+    disagreements,
+  };
+  // When both sources exist, a lost host check matters even if another
+  // observation keeps the overall task red on both runs.
+  const mixed = new Map([...reported].filter(([id]) => hasObservations.has(id)));
+  const scores = { tasks, decisions, outcomes, setup, invariants, availability, reported: mixed, anonymous };
+  return { rows, contracts, reported, results, scores, summary };
+}
+
+type Run = Awaited<ReturnType<typeof grade>>;
+function compare(before: Run, after: Run) {
+  for (const key of new Set([...before.contracts.keys(), ...after.contracts.keys()])) {
+    const a = before.contracts.get(key),
+      b = after.contracts.get(key);
+    if (!a || !b || a.input !== b.input || (a.tools && b.tools && a.tools !== b.tools))
+      throw new Error("Unpaired input or changed check: " + key);
+  }
+  if (
+    !isDeepStrictEqual(new Set(before.reported.keys()), new Set(after.reported.keys())) ||
+    !isDeepStrictEqual(new Set(before.scores.anonymous.keys()), new Set(after.scores.anonymous.keys()))
+  )
+    throw new Error("Reported task coverage changed");
+  const changes = (from: Verdicts, to: Verdicts) => [...from.keys()].filter((k) => !from.get(k) && to.get(k));
+  const diff = (from: Run, to: Run) =>
+    Object.fromEntries(
+      (Object.keys(from.scores) as (keyof Run["scores"])[]).map((key) => [
+        key,
+        changes(from.scores[key], to.scores[key]),
+      ]),
+    );
+  return { baseline: before.summary, improved: diff(before, after), regressed: diff(after, before) };
+}
+
+export async function audit(
+  store: Store,
+  model: Inference,
+  input: unknown,
+  {
+    save,
+    message,
+    holdout,
+    against,
+  }: { save?: string; message?: string; holdout?: boolean; against?: unknown } = {},
+) {
+  if (against !== undefined && save !== undefined) throw new Error("Cannot save during comparison");
+  if (holdout && !save) throw new Error("A holdout requires a checkpoint to save");
+  const current = await grade(store, model, input);
+  const comparison = against === undefined ? undefined : compare(await grade(store, model, against), current);
+  const selected = current.rows.find((r) => "id" in r && r.id === save);
   if (save !== undefined && (!selected || !message?.trim()))
     throw new Error('Use --save CHECKPOINT_ID -m "reason" with an existing checkpoint');
-  const results = [];
-  const tasks = new Map<string, boolean>();
-  for (const row of rows) {
-    if (row.task_id && row.task_passed !== undefined) {
-      if (tasks.has(row.task_id) && tasks.get(row.task_id) !== row.task_passed)
-        throw new Error("Conflicting task results for " + row.task_id);
-      tasks.set(row.task_id, row.task_passed);
-    }
-    if (row.replay) {
-      textInput(row.request, row === selected);
-      if (row.response.calls.length) throw new Error("codex-text cannot replay tool calls");
-    }
-    const { checks, request } = row;
-    const actual = toolsOf(request);
-    const expected = row.expected_tools;
-    if (new Set(actual).size !== actual.length || (expected && new Set(expected).size !== expected.length))
-      throw new Error("Duplicate tool name at " + row.id);
-    validateChecks(checks, expected ?? actual, 1);
-    if (checks.output_schema) compileSchema(checks.output_schema);
-    for (const rule of [...(checks.must_call ?? []), checks.must_call_before])
-      if (typeof rule === "object" && rule.args_schema) compileSchema(rule.args_schema);
-    for (const tool of request.tools ?? [])
-      if (tool.function.parameters) compileSchema(tool.function.parameters);
-    // A missing or unexpected tool must be fixed by the host before grading the model.
-    const setup = expected
-      ? [
-          ...expected.filter((t) => !actual.includes(t)).map((t) => "Missing tool: " + t),
-          ...actual.filter((t) => !expected.includes(t)).map((t) => "Unexpected tool: " + t),
-        ]
-      : [];
-    const { pass, stage, reasons } = setup.length
-      ? { pass: false, stage: "setup", reasons: setup }
-      : await judge(store, model, row, request, row.response);
-    results.push({
-      id: row.id,
-      agent_id: row.agent_id,
-      pass,
-      stage,
-      reasons,
-      task_id: row.task_id,
-      task_passed: row.task_passed,
-      replay: row.replay,
-      model: request.model,
-      reasoning_effort: request.reasoning_effort,
-    });
-  }
   // Do not copy an entire external dataset into SQLite, or represent a task result as a model rule.
-  if (selected) {
-    const verdict = results[rows.indexOf(selected)];
+  if (selected && "id" in selected) {
+    if (selected.protocol) throw new Error("Provider recordings are audit-only");
+    if (selected.replay) textInput(selected.request);
+    const verdict = current.results.find((r) => r.id === selected.id)!;
     if (verdict.stage === "setup")
       throw new Error("Fix the tool configuration and capture a new request before saving.");
     const safe = checkpoint.parse(scrub(selected, store.root));
@@ -114,8 +269,13 @@ export async function audit(store: Store, model: Inference, input: unknown, save
     );
     if (selected.replay) c.replay = selected.replay;
     if (task_id) c.source.task_id = task_id;
+    if (holdout) c.tier = "holdout";
     store.saveCase(c);
     store.saveSpan(span);
   }
-  return { results, tasks };
+  const { results, summary } = current;
+  const failed = comparison
+    ? Object.values(comparison.regressed).some((ids) => ids.length)
+    : summary.failed_tasks.length > 0 || results.some((r) => !r.pass || r.task_passed === false);
+  return { results, summary, comparison, failed };
 }

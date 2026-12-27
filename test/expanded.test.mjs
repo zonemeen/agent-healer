@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { judge } from "../dist/judge.js";
+import { audit } from "../dist/audit.js";
 import { fake, fixture, workspace } from "./helpers.mjs";
 
 const archive = JSON.parse(readFileSync(new URL("../docs/expanded-evidence.json", import.meta.url), "utf8"));
@@ -52,4 +53,42 @@ test("the expanded report retains application failures independently from model 
   assert.equal(reject.business, false);
   assert.deepEqual(reject.observation.simulated, ["draft.txt"]);
   assert.deepEqual(runs["approval-reject-strict"].observation.simulated, []);
+});
+
+test("paired audit reproduces all 68 archived business verdicts in both directions", async (t) => {
+  const store = workspace(t);
+  const model = fake();
+  const { runs, primary_to_verified } = archive;
+  const before = [],
+    after = [];
+  const observation = (task_id, run) => ({
+    task_id,
+    outcomes: Object.fromEntries(
+      Object.entries(run.observation.checks).map(([name, actual]) => [name, { expected: true, actual }]),
+    ),
+  });
+  for (const [id, verified] of Object.entries(primary_to_verified)) {
+    const previous = runs[id],
+      current = runs[verified];
+    assert.equal(current.agent, previous.agent);
+    assert.deepEqual(current.case, previous.case);
+    assert.deepEqual(current.observation.input, previous.observation.input);
+    assert.deepEqual(current.observation.expected, previous.observation.expected);
+    before.push(observation(id, previous));
+    after.push(observation(id, current));
+  }
+  const forward = await audit(store, model, after, { against: before });
+  assert.equal(forward.failed, false);
+  assert.deepEqual(forward.comparison.baseline.tasks, { passed: 59, total: 68 });
+  assert.deepEqual(forward.summary.tasks, { passed: 68, total: 68 });
+  assert.deepEqual(forward.comparison.baseline.outcomes, { passed: 252, total: 283 });
+  assert.deepEqual(forward.summary.outcomes, { passed: 283, total: 283 });
+  const backward = await audit(store, model, before, { against: after });
+  assert.equal(backward.failed, true);
+  assert.deepEqual(backward.comparison.regressed.tasks, forward.comparison.improved.tasks);
+  assert.deepEqual(
+    backward.comparison.regressed.tasks,
+    before.filter((row) => !runs[row.task_id].business).map((row) => row.task_id),
+  );
+  assert.equal(model.count, 0);
 });

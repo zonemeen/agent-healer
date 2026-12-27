@@ -1,0 +1,9 @@
+[
+  {
+    "task_id": "packing",
+    "outcomes": {
+      "units": { "expected": 27, "actual": 28 },
+      "events": { "expected": ["approved", "shipped"], "actual": ["approved", "shipped"] }
+    }
+  }
+]

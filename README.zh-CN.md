@@ -95,7 +95,7 @@ healer trace last --json
 | [LangChain / LangGraph](examples/support.py) | 使用 `callback.instrument(model)`，调用时传入 `config={"callbacks": [callback]}`，录制图节点、工具和模型步骤。 |
 | [Pi](examples/pi.mjs) | 加载 `dist/pi.js`。只读示例使用临时配置，仅启用 `read` 工具。 |
 
-如果希望 SDK 或扩展负责录制和加载规则，同时由 Codex 推理，可用 `healer proxy --no-record -- <command>`。代理支持文本和函数工具，整步生成后再按 SSE 分块返回。目前不支持原生 Responses、Anthropic 协议和多模态输入。
+如果希望 SDK 或扩展负责录制和加载规则，同时由 Codex 推理，可用 `healer proxy --no-record -- <command>`。实时代理支持 Chat Completions 的文本和函数工具，整步生成后再按 SSE 分块返回。
 
 如果函数只有固定的必填字符串字段，Codex 适配器会先接收参数对象，再统一编码一次，保留文档中的引号与换行。带可选字段、动态字段或混合类型的工具仍使用 JSON 字符串。录制文件继续沿用 Chat Completions 格式。
 
@@ -120,11 +120,42 @@ cd "$(mktemp -d)"
 - 对原生 Codex CLI 文本生成，按示例设置 `replay: "codex-text"`。请求中只包含模型、推理强度、完整系统指令和用户输入两段文本。该模式不接受工具、多媒体或额外回复格式。其他模型和强度可以离线审查，原生实时复测只接受 `gpt-6.2-sol` 和 `high`。普通聊天请求可省略 `replay`。
 - 逐条保存希望覆盖的不同问法。同一 Agent、同一任务 ID、检查条件相同且原本未通过的用例，在修复时每条都要独立跑过 3 次。已经通过的用例继续防回退。采纳改动前仍需回原项目重跑完整业务流程。
 
+### 比较两版的业务结果
+
+从项目的查询结果、交付文件或操作日志中读取实际值，用独立来源确定预期值。把下面的结果记录和决策检查点放进同一个 JSON 数组，也可以只提交结果记录。
+
+```json
+[
+  {
+    "task_id": "packing",
+    "outcomes": {
+      "units": { "expected": 27, "actual": 27 },
+      "events": { "expected": ["approved", "shipped"], "actual": ["shipped", "approved"] }
+    }
+  }
+]
+```
+
+在仓库根目录执行 `pnpm build` 后，比较[候选版](examples/outcomes-after.json)和[基线版](examples/outcomes-before.json)。
+
+```sh
+./bin/healer audit examples/outcomes-after.json --against examples/outcomes-before.json
+```
+
+两版都是 1/2 项通过。新版算对了 `packing/units`，却在审批前发了货，`packing/events` 退步，命令返回 `1`。加上 `--against` 时，`0` 只表示没有新增失败。要求全部通过时，去掉这个选项。输入错误或两版无法配对返回 `2`。
+
+- 同一任务内，结果项的名字必须唯一。严格比较 JSON 类型、值和数组顺序。缺失 `actual` 即失败，即使预期为 `null` 也一样。具名任务的所有结果项和已有的 `task_passed` 都通过才算成功，决策另行计分。
+- 两版要使用相同的检查点 ID、任务 ID、Agent、用户输入、模型设置、工具参数约束、检查条件和预期值。允许调整指令、工具说明和中间执行结果。只提供结果记录时，由原项目确保两版输入一致。配对本身不能证明两次运行相互独立。
+- `--json` 的 `data` 继续列出决策。看 `summary` 可以找到各类得分、缺失证据和决策与任务结论不一致的案例。`comparison` 列出改善和退步，包括证据丢失、新增工具配置错误或安全违规。报告和保存的用例都不复制结果项的实际值和预期值。保存单条决策请另跑一次命令。
+
+**其他录制格式**　检查点可设置 `protocol: "responses"` 或 `protocol: "anthropic"`，传入 [OpenAI Responses 或 Anthropic Messages 的原始请求与完整响应](test/recordings.test.mjs)。仅离线核对文本和函数调用，历史需要随请求提供。流式请求请先收齐最终响应。暂不支持多媒体、服务端隐藏历史、平台内置工具、原协议重放或 `--save`。无需登录这些平台。
+
 ## 常用命令
 
 | 命令 | 用途 |
 | --- | --- |
 | `healer audit checkpoints.json` | 离线复核已有决策。加 `--save ID -m "原因"` 保存指定用例。 |
+| `healer audit new.json --against old.json` | 离线配对两版结果，有任一新增退步就返回失败。 |
 | `healer trace last --json` | 查看脱敏轨迹。多任务共用工作区时，可把 `last` 换成具体的轨迹 ID。 |
 | `healer flag last -m "反馈"` | 根据反馈生成用例。有歧义时，用 `--step 2` 或 `--agent NAME` 指定范围。 |
 | `healer test [case_id]` | 请求单条或全套用例的新决策。`--recorded` 复核本机原始录制，语义判分仍可能调用模型。 |
@@ -138,9 +169,10 @@ cd "$(mktemp -d)"
 
 ### 如何判断修复有效
 
-1. Healer 先检查预算、重复报错、禁止的操作和工具参数格式，再核对工具名、参数类型和值、调用顺序、指定文本和 JSON 输出。需要语义判分时，裁判必须逐条提供结论、步骤 ID 和原文引用。
+1. Healer 先检查预算、重复报错、禁止的操作和工具参数格式，再核对工具名、参数类型和值、调用顺序、指定文本和 JSON 输出。语义判分要给出步骤 ID，判通过时还必须引用本次回答或本轮发出的工具调用。之前的工具回执只作参考。
 2. `heal` 先在没有补丁的情况下复现失败。若精简输入已经能通过，可从匹配的本地轨迹恢复脱敏前文再试。仍无法复现就清空待应用补丁。
 3. Healer 最多尝试两轮，候选修改可以是提示词、工具说明或由关键词触发的 Skill。遇到运行时问题会给出代码修改建议。补丁必须连续通过三次独立目标试跑，并在回放中保持历史通过项不退化。状态为 `verified` 时仍可能存在其他旧失败，可查看 `heal --json` 的 `remaining` 字段。
+4. 用 `healer flag last --holdout -m "原因"`、`healer audit file.json --save ID --holdout -m "原因"` 或 YAML 的 `tier: holdout` 预留一组独立输入。`heal` 诊断和重试时看不到这些题。首个通过开发用例的候选方案才会在每道留出题上独立试跑一次。任一失败就结束，不生成差异或可应用的改动。全量 `healer test` 包含留出题，`--smoke` 跳过它们。
 
 同一个工具既写计划又写成品时，可以在 YAML 里限定后一个动作。例如 `must_call_before: {tool: read, before_tool: patch, before_args_match: "Add File: outputs/"}` 允许先写计划，新增成品文件前仍须读取成功。这里匹配序列化参数中的字面子串，文件权限由宿主负责。
 
@@ -151,7 +183,7 @@ cd "$(mktemp -d)"
 - **本地文件**　`.eval/config.yaml` 保存预算、禁用工具和提示词映射。分享前请复查 `.eval/cases/`、`.eval/tool-overrides.yaml`、`.eval/rules/` 和 `.eval/skills/`。`.eval/local.db` 及其 SQLite 辅助文件可能保存原始请求、响应与补丁证据，请勿提交或转发。
 - **提示词改动**　可用 `bindPrompt("orders", "system.md")` 或 `bind_prompt("orders", "system.md")` 绑定工作区内的 `.md` 或 `.txt` 文件，不支持符号链接。独立规则、工具说明和 [Skill](examples/skills/pi/rule-a48ba4a30e/SKILL.md) 需要代理、包装器或扩展继续加载。Skill 可指定 1 到 5 个触发短语，按最后一条用户消息做不区分大小写的字面匹配。
 - **在线请求**　Healer 通过 `codex exec` 使用本机 ChatGPT 登录。消息、历史工具回执、工具定义和相关诊断证据可能发往模型服务。系统会尝试遮盖常见密钥、个人信息和本机路径，仍有遗漏或改变模型决策的可能。请使用测试数据和受限权限。真实 Agent 会执行工具，可能改变业务状态。
-- **调用上限**　每条命令默认最多调用模型 32 次，可用 `--max-calls N` 调整。共 `N` 条用例时，首轮成功修复至少需要 `2N + 3` 次实时调用，使用录制基线时至少需要 `N + 4` 次。同一目标每多一种未通过的问法，每轮需再调用 2 次。恢复上下文、语义判分和重试另计。
+- **调用上限**　每条命令默认最多调用模型 32 次，可用 `--max-calls N` 调整。共 `N` 条用例，其中 `H` 条留出，首轮成功修复至少需要 `2N − H + 3` 次实时调用，使用录制基线时至少需要 `N + 4` 次。开发用例中同一目标每多一种未通过的问法，每轮需再调用 2 次。恢复上下文、语义判分和重试另计。
 
 ## 实际测了什么
 
@@ -160,6 +192,7 @@ cd "$(mktemp -d)"
 | [首轮验收](docs/validation-v0.1.1.md) | 涵盖 Pi、LangChain、TypeScript 订单助手、PydanticAI 等 6 组，17 个完整任务和 3 个独立节点场景全部通过。[逐项证据](docs/verification-v0.1.1.json) |
 | [扩展实测](docs/expanded-validation.md) | 8 组场景首轮业务断言通过 **59/68**。6 个中文航空客服问题和 3 个审批流程失败。在隔离目录调整后重跑这两组，业务断言通过 **19/19**。其余 49 题保留首轮结果。 |
 | [追加核验](docs/expanded-evidence.json) | 每组选 1 个代表场景，各跑 3 次，共 24/24 通过。12 条生成的 SQL 分别在 10 组数据上执行，120/120 与独立计算结果一致。 |
+| [离线对比测试](test/expanded.test.mjs) | 复核 68 道历史题的 283 项业务结果。反向对比准确识别全部 9 项任务退步，模型调用为零。 |
 
 审批流程暂停时，运行时仍会发出 `agent.error`。有些场景的模型决策通过了，实际流程却失败了。因此，审批要检查动作日志，文件编辑要检查落盘内容，数据库查询要比对实际结果。
 
