@@ -6,7 +6,28 @@ Turn a failed agent decision into a regression test. Agent Healer records a run,
 
 A customer asks when an order will ship. The support agent calls the right tool, `lookup_policy`, with the wrong policy code. A [small test](examples/verified/.eval/cases/delivery.yaml) can require `code=DELIVERY`. The tool still supplies the shipping time, so the test stays useful when that policy changes.
 
-## Try the offline demo
+## Quick start
+
+An agent packs three boxes of nine units and reports 27. Your test passes. Would it catch 28?
+
+Use Node.js 22.19+ and pnpm. These commands install the prebuilt [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0). The first install needs a network connection. The example runs offline without a model account, API key or source checkout.
+
+```sh
+pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent-healer-0.2.0.tgz
+pnpm exec healer init --example
+pnpm exec healer audit .eval/example.json
+pnpm exec healer probe .eval/example.json
+```
+
+`audit` reports `1/1` passed. `probe` prints `quantity · output-number · accepted` because the check only requires an integer. In `.eval/example.json`, change `"units": { "type": "integer" }` to `"units": { "type": "integer", "const": 27 }`. Repeat the last two commands. The original answer still passes and the wrong quantity is rejected. In a real project, get the expected value from an independent source.
+
+| Goal | Next step |
+| --- | --- |
+| Use an existing grader | Export [JSON checkpoints](#audit-an-existing-runner) and compare two runs with `audit`. |
+| Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
+| Run with Codex | [Launch the local proxy](#connect-your-own-agent) with a signed-in Codex CLI. |
+
+## Replay the full demo from source
 
 Use Node.js 22.19+ and pnpm 11.9.0. After installing dependencies, the demo runs locally without a model account or API key.
 
@@ -80,13 +101,14 @@ Rerun the same `healer proxy` command to check the entire task. In this example 
 
 ## Connect your own agent
 
-Run `pnpm build` and `export PATH="$PWD/bin:$PATH"` from this repository. In your agent's project root, substitute its launch command for `python3 my_agent.py`.
+Run these commands in the project where you installed the CLI. Replace `python3 my_agent.py` with its launch command. The proxy sends requests through your local Codex CLI and uses plan allowance. Use a test environment because the agent can still run real tools.
 
 ```sh
-healer init
-healer proxy -- python3 my_agent.py
-healer trace last --json
+pnpm exec healer proxy -- python3 my_agent.py
+pnpm exec healer trace last --json
 ```
+
+The rest of this guide uses `healer` for brevity. Run `pnpm exec healer` with a local install. From a source checkout, run `pnpm build` and `export PATH="$PWD/bin:$PATH"` in the repository root.
 
 | Integration | When to use it |
 | --- | --- |
@@ -105,7 +127,7 @@ For recorded runs, give each agent invocation its own parent span. Retries are c
 
 ### Connect from TypeScript
 
-Run `pnpm pack` in the installed checkout. In your ESM agent project, run `pnpm add /path/to/agent-healer/agent-healer-0.1.1.tgz openai@7.82.1` with the actual path. Keep your existing OpenAI client version if installed. The example uses OpenAI JS 7.82.1.
+If your application imports the SDK at runtime, use `pnpm add` instead of `pnpm add -D` in the quick start. Keep your existing OpenAI client. This example uses OpenAI JS 7.82.1. Both ESM and CommonJS work. For CommonJS use `const { wrapOpenAI } = require("agent-healer")`.
 
 ```ts
 import OpenAI from "openai";
@@ -121,6 +143,22 @@ const { data, request_id } = await client.chat.completions.create({
 Direct runs use the configured provider. Set your own model and credentials. To use your Codex plan, launch this wrapped program with `healer proxy --no-record -- <command>`. The proxy supplies the model name and local connection settings.
 
 The wrapper records non-streaming Chat Completions through `await`, `.withResponse()`, `.asResponse()` and `.parse()`. HTTP retries of one SDK request count as one step. With `.asResponse()` the caller gets the original response immediately and recording finishes when the copy has been read. Responses calls pass through without recording. For streaming Chat, let `healer proxy -- <command>` handle recording.
+
+### Connect from Python
+
+Use Python 3.10+. Install the [Python SDK](python/README.md) and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
+
+```sh
+uv add "agent-healer @ https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent_healer-0.2.0-py3-none-any.whl"
+```
+
+```python
+from agent_healer import wrap_openai
+
+client = wrap_openai(existing_client)
+```
+
+Make a non-streaming `client.chat.completions.create(...)` request, then run `pnpm exec healer trace last` from the same directory. To share a workspace across different working directories, set `HEALER_ROOT` to the same existing test directory.
 
 ### Audit an existing runner
 

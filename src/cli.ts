@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { audit } from "./audit.js";
 import { probe } from "./probe.js";
 import { parseArgs } from "node:util";
@@ -11,9 +11,10 @@ import { runCase } from "./judge.js";
 import { heal, apply, batch } from "./heal.js";
 import { clean, scrub } from "./privacy.js";
 
-const help = `Agent Healer 0.1.1  ·  Codex gpt-6.2-sol / high
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const help = `Agent Healer ${version}  ·  Codex gpt-6.2-sol / high
 
-healer init
+healer init [--example]
 healer proxy [--agent NAME] [--no-record] [--port N] -- <command> [args...]
 healer trace [last|trace_id]
 healer probe <checkpoints.json>
@@ -68,6 +69,7 @@ export async function main(argv: string[]) {
     options: {
       help: { type: "boolean", short: "h" },
       json: { type: "boolean" },
+      example: { type: "boolean" },
       smoke: { type: "boolean" },
       holdout: { type: "boolean" },
       recorded: { type: "boolean" },
@@ -96,6 +98,7 @@ export async function main(argv: string[]) {
   }
   if (
     extra.length ||
+    (o.example && action !== "init") ||
     (o.save !== undefined && action !== "audit") ||
     (o.against !== undefined && (action !== "audit" || !o.against || o.save !== undefined)) ||
     (o.holdout && action !== "flag" && !(action === "audit" && o.save)) ||
@@ -116,7 +119,7 @@ export async function main(argv: string[]) {
       console.log(JSON.stringify(scrub({ data, summary, stats }, workspace.root), null, 2));
     } else {
       console.log(
-        `${decisions} decisions · ${skipped.length} already failing or skipped · ${unchanged.length} without variants`,
+        `${decisions} decision${decisions === 1 ? "" : "s"} · ${skipped.length} already failing or skipped · ${unchanged.length} without variants`,
       );
       console.log(
         `${contract.rejected}/${contract.total} explicit violations rejected · ${format.accepted}/${format.total} formatting changes accepted`,
@@ -162,9 +165,27 @@ export async function main(argv: string[]) {
   };
   try {
     if (action === "init") {
-      print(store.config, [
-        "Ready · .eval/config.yaml · " + store.config.model + " / " + store.config.effort,
-      ]);
+      const lines = ["Ready · .eval/config.yaml · " + store.config.model + " / " + store.config.effort];
+      if (o.example) {
+        const path = ".eval/example.json";
+        const file = store.path(path);
+        let created = true;
+        try {
+          const source = new URL("../examples/quickstart.json", import.meta.url);
+          writeFileSync(file, readFileSync(source), { flag: "wx", mode: 0o600 });
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EEXIST" || !statSync(file).isFile()) throw error;
+          created = false;
+        }
+        lines.push(
+          (created ? "Created " : "Kept existing ") + path,
+          "healer audit " + path,
+          "healer probe " + path,
+        );
+        print(store.config, lines, { example: { path, created } });
+      } else {
+        print(store.config, [...lines, "Try the offline example with healer init --example"]);
+      }
       return 0;
     }
     if (action === "proxy") {

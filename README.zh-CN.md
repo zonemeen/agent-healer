@@ -6,7 +6,28 @@
 
 比如顾客问现货多久能发出，客服调对了 `lookup_policy`，却传错了政策码。[一条用例](examples/verified/.eval/cases/delivery.yaml)就能要求它传入 `code=DELIVERY`。具体发货时限仍由工具返回，以后政策变了，这条测试也能继续用。
 
-## 先跑离线演示
+## 快速开始
+
+用一个正确答案检查评测规则。3 箱货，每箱 9 件，Agent 回答 27 件。如果它答成 28 件，你的测试能发现吗？
+
+需要 Node.js 22.19+ 和 pnpm，以下命令使用 [GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0) 里的预编译包。首次安装依赖需要联网，运行示例无需模型账号、密钥或克隆源码。
+
+```sh
+pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent-healer-0.2.0.tgz
+pnpm exec healer init --example
+pnpm exec healer audit .eval/example.json
+pnpm exec healer probe .eval/example.json
+```
+
+`audit` 显示 `1/1` 通过。`probe` 显示 `quantity · output-number · accepted`，因为规则只检查整数类型。在 `.eval/example.json` 中把 `"units": { "type": "integer" }` 改成 `"units": { "type": "integer", "const": 27 }`，再运行最后两行。原答案仍通过，错误数量会被拒绝。真实项目的期望值应来自独立数据。
+
+| 接入目标 | 下一步 |
+| --- | --- |
+| 复用项目已有的判分结果 | 导出 [JSON 检查点](#接入已有评测程序)，用 `audit` 比较两次运行。 |
+| 保留现有模型 | 用 [TypeScript](#从-typescript-接入) 或 [Python](#从-python-接入) SDK 包装客户端。 |
+| 改用 Codex 实跑 | [用本地代理启动](#接到自己的-agent)，需要已登录的 Codex CLI。 |
+
+## 从源码复跑完整演示
 
 需要 Node.js 22.19+ 和 pnpm 11.9.0。安装依赖后，演示可完全离线运行，无需模型账号或 API Key。
 
@@ -80,13 +101,14 @@ healer test
 
 ## 接到自己的 Agent
 
-在本仓库运行 `pnpm build` 和 `export PATH="$PWD/bin:$PATH"`。然后进入被测项目根目录，把 `python3 my_agent.py` 换成自己的启动命令。
+在按快速开始安装好 CLI 的项目中，运行下面的命令。将 `python3 my_agent.py` 替换为实际启动命令。代理将请求交给本机 Codex CLI，消耗模型额度。应用仍能调用真实业务工具，请先用测试环境。
 
 ```sh
-healer init
-healer proxy -- python3 my_agent.py
-healer trace last --json
+pnpm exec healer proxy -- python3 my_agent.py
+pnpm exec healer trace last --json
 ```
+
+下文用 `healer` 简写 CLI 命令。本地依赖安装时用 `pnpm exec healer`。从源码使用时，在仓库根目录运行 `pnpm build` 和 `export PATH="$PWD/bin:$PATH"`。
 
 | 接入方式 | 适用场景 |
 | --- | --- |
@@ -105,7 +127,7 @@ healer trace last --json
 
 ### 从 TypeScript 接入
 
-在已安装依赖的仓库根目录运行 `pnpm pack`。在使用 ESM 的 Agent 项目里运行 `pnpm add /path/to/agent-healer/agent-healer-0.1.1.tgz openai@7.82.1`，将路径换成实际文件。已有 OpenAI 客户端时，沿用项目自己的版本。示例使用 OpenAI JS 7.82.1。
+在运行时导入 SDK 的项目里，把上方的 `pnpm add -D` 改为 `pnpm add`。沿用现有的 OpenAI 客户端，示例使用 OpenAI JS 7.82.1。支持 ESM 和 CommonJS，后者可用 `const { wrapOpenAI } = require("agent-healer")`。
 
 ```ts
 import OpenAI from "openai";
@@ -121,6 +143,22 @@ const { data, request_id } = await client.chat.completions.create({
 直接运行会使用客户端配置的提供商，请自行设置模型和凭据。用 Codex 套餐时，通过 `healer proxy --no-record -- <command>` 启动这个已包装的程序，代理会注入模型名和本地连接信息。
 
 包装器录制非流式 Chat Completions，支持普通 `await`、`.withResponse()`、`.asResponse()` 和 `.parse()`。同一次 SDK 请求的 HTTP 重试算一步。`.asResponse()` 会先交还原始响应，副本读完后才录制。Responses 仍由原客户端处理，包装器不会录制。流式 Chat 请让代理负责录制，使用 `healer proxy -- <command>`。
+
+### 从 Python 接入
+
+使用 Python 3.10+。在项目中安装 [Python SDK](python/README.md) 并包装现有的同步或异步 OpenAI 客户端。SDK 只负责录制，检查轨迹和回放使用上面的 Node CLI。
+
+```sh
+uv add "agent-healer @ https://github.com/zonemeen/agent-healer/releases/download/v0.2.0/agent_healer-0.2.0-py3-none-any.whl"
+```
+
+```python
+from agent_healer import wrap_openai
+
+client = wrap_openai(existing_client)
+```
+
+在同一工作目录用 `client.chat.completions.create(...)` 发起非流式请求，然后运行 `pnpm exec healer trace last`。如果两边的工作目录不同，可用 `HEALER_ROOT` 指向同一个已存在的测试目录。
 
 ### 接入已有评测程序
 
@@ -246,7 +284,7 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 
 ## 开发检查
 
-按首页步骤安装依赖后，在仓库根目录运行以下命令。Python 测试需要 Python 3.10+ 和 PyYAML 6+，并依赖 `pnpm build` 或 `pnpm test` 生成的 CLI。
+从源码安装依赖后，在仓库根目录运行以下命令。Python 测试需要 Python 3.10+ 和 PyYAML 6+，并依赖 `pnpm build` 或 `pnpm test` 生成的 CLI。
 
 ```sh
 pnpm check

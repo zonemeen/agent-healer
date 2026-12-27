@@ -1,6 +1,6 @@
 {
   "name": "agent-healer",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "Turn AI agent failures into replayable regression tests and verify prompt and tool description changes with Codex.",
   "homepage": "https://github.com/zonemeen/agent-healer#readme",
@@ -18,7 +18,7 @@
   "exports": {
     ".": {
       "types": "./dist/sdk.d.ts",
-      "import": "./dist/sdk.js"
+      "default": "./dist/sdk.js"
     },
     "./pi": "./dist/pi.js"
   },
@@ -26,7 +26,8 @@
     "bin",
     "dist",
     "README.md",
-    "README.zh-CN.md"
+    "README.zh-CN.md",
+    "examples/quickstart.json"
   ],
   "engines": {
     "node": ">=22.19.0"

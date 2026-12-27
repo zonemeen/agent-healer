@@ -1,0 +1,19 @@
+[
+  {
+    "id": "quantity",
+    "agent_id": "packing",
+    "request": {
+      "messages": [
+        { "role": "user", "content": "Pack 3 boxes of 9 units each. Return the total as JSON." }
+      ]
+    },
+    "response": { "content": "{\"units\":27}", "calls": [] },
+    "checks": {
+      "output_schema": {
+        "type": "object",
+        "required": ["units"],
+        "properties": { "units": { "type": "integer" } }
+      }
+    }
+  }
+]

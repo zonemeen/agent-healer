@@ -1,0 +1,62 @@
+name: Publish release assets
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Publish the selected release tag to
+        type: choice
+        required: true
+        options: [pypi, npm]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.registry }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.registry }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Verify the release files before requesting credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "agent-healer-$version.tgz" \
+            --pattern "agent_healer-$version-py3-none-any.whl" \
+            --pattern "agent_healer-$version.tar.gz" --pattern SHA256SUMS
+          sha256sum "agent-healer-$version.tgz" "agent_healer-$version-py3-none-any.whl" "agent_healer-$version.tar.gz" | diff -u SHA256SUMS -
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: inputs.registry == 'pypi'
+        with:
+          version: "0.12.8"
+          enable-cache: false
+      - name: Publish with PyPI Trusted Publishing
+        if: inputs.registry == 'pypi'
+        run: uv publish --trusted-publishing always "agent_healer-$VERSION-py3-none-any.whl" "agent_healer-$VERSION.tar.gz"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.registry == 'npm'
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: inputs.registry == 'npm'
+        with:
+          version: 11.9.0
+      - name: Publish the checked tarball
+        if: inputs.registry == 'npm'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo 'Set the NPM_TOKEN secret before publishing.' >&2; exit 1; }
+          pnpm publish "./agent-healer-$VERSION.tgz" --access public --tag latest --no-git-checks --registry https://registry.npmjs.org/

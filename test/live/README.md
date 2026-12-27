@@ -109,7 +109,8 @@ healer heal delivery-natural --recorded
 cd "$RUN/orders"
 echo '{"private":true,"name":"order-agent","type":"module","packageManager":"pnpm@11.9.0"}' > package.json
 (cd "$H" && pnpm pack --pack-destination "$RUN")
-pnpm add "file:$RUN/agent-healer-0.1.1.tgz" openai@7.82.1
+version=$(node -p 'require(process.argv[1]).version' "$H/package.json")
+pnpm add "file:$RUN/agent-healer-$version.tgz" openai@7.82.1
 pnpm add -D typescript@5.9.3 @types/node@22
 cp "$H/examples/order.ts" .
 echo '你是订单客服。查询工具后用简洁中文告知进度，不要编造。' > system.md
