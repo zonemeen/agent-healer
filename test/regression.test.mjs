@@ -556,3 +556,102 @@ test("a copy of the training request is not an independent holdout", async (t) =
   await assert.rejects(heal(s, model), /duplicate holdout/i);
   assert.equal(model.count, 0);
 });
+
+test("tool spans and model calls enforce the same limits on named arguments", async (t) => {
+  const s = workspace(t);
+  const outside = { path: "../other" };
+  const inside = { path: "relative.txt" };
+  for (const [source, input, blocked] of [
+    ["ts", [outside], true],
+    ["ts", [inside], false],
+    ["ts", ["../untyped"], false],
+    ["python", { args: [], kwargs: outside }, true],
+    ["python", { args: ["title"], kwargs: outside }, true],
+    ["python", { args: [], kwargs: inside }, false],
+    ["python", { args: [outside], kwargs: {} }, true],
+    ["pi", outside, true],
+    ["langchain", inside, false],
+    ["external", { args: [], kwargs: outside }, false],
+  ]) {
+    const first = record(s, request(), { ...answer(), tokens: 2, latency_ms: 1 });
+    const properties = { trace_id: first.trace_id };
+    record(s, undefined, undefined, {
+      ...properties,
+      kind: "tool",
+      source,
+      name: "edit",
+      input,
+      output: "ok",
+    });
+    const last = record(s, request(), { ...answer(), tokens: 2, latency_ms: 1 }, properties);
+    const c = fixture({ contains: ["ok"] });
+    c.source = { ...properties, span_id: last.span_id, step: 2 };
+    const result = await runCase(s, fake(), c, { recorded: true });
+    assert.equal(result.pass, !blocked, source + JSON.stringify(input));
+    if (blocked) assert.deepEqual(result.reasons, ["Write outside workspace"]);
+  }
+});
+
+test("retry counts follow the agent instance across steps and interleaved branches", async (t) => {
+  const s = workspace(t);
+  async function grade(branches) {
+    const first = record(s);
+    const { trace_id } = first;
+    const owners = new Map();
+    for (const branch of new Set(branches)) {
+      owners.set(
+        branch,
+        record(s, undefined, undefined, { trace_id, kind: "agent", agent_id: "worker" }).span_id,
+      );
+    }
+    for (const branch of branches) {
+      const info = { trace_id, agent_id: "worker", parent_span_id: owners.get(branch) };
+      const llm = record(s, request(), answer("", [call()]), info);
+      record(s, undefined, undefined, {
+        ...info,
+        kind: "tool",
+        name: "read",
+        input: { path: "VERSION" },
+        output: { ok: false },
+        parent_span_id: llm.span_id,
+      });
+    }
+    const last = record(s, request(), answer(), { trace_id });
+    const c = fixture({ contains: ["ok"] });
+    c.source = { trace_id, span_id: last.span_id, step: branches.length + 2 };
+    return runCase(s, fake(), c, { recorded: true });
+  }
+  assert.ok((await grade(["first", "second", "third"])).pass);
+  assert.match((await grade(["a", "b", "a", "b", "a"])).reasons[0], /three times/);
+});
+
+test("complete trace steps do not also charge seeded assistant history", async (t) => {
+  const s = workspace(t);
+  const req = request();
+  req.messages.unshift(
+    { role: "assistant", content: "prior example" },
+    { role: "assistant", content: "response" },
+  );
+  const d = { ...answer(), tokens: 1, latency_ms: 5 };
+  const first = record(s, req, d);
+  const last = record(s, req, d, { trace_id: first.trace_id });
+  const c = fixture({ contains: ["ok"] }, req);
+  c.source = { trace_id: first.trace_id, span_id: last.span_id, step: 2 };
+  s.config.max_steps = 2;
+  const result = await runCase(s, fake(), c, { recorded: true });
+  assert.equal(result.scope, "recorded-trace");
+  assert.equal(result.usage.steps, 2);
+  assert.ok(result.pass);
+  assert.equal((await judge(s, fake(), c, req, d)).pass, false);
+  s.config.max_steps = 1;
+  assert.equal((await runCase(s, fake(), c, { recorded: true })).stage, "invariant");
+});
+
+test("parallel tool calls in a single turn are not sequential retries", async (t) => {
+  const s = workspace(t);
+  const req = request();
+  const ids = ["one", "two", "three"];
+  req.messages.push({ role: "assistant", tool_calls: ids.map((id) => ({ id, function: call() })) });
+  for (const id of ids) req.messages.push({ role: "tool", tool_call_id: id, content: "failed" });
+  assert.ok((await judge(s, fake(), fixture({ contains: ["ok"] }), req, answer())).pass);
+});

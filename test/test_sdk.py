@@ -83,6 +83,32 @@ class AdapterTest(unittest.TestCase):
         self.assertIn("HEALER_BOUND_PROMPT", (self.root / ".eval/cases/docs.yaml").read_text())
         self.assertIn("1/1 passed", self.cli("test", "--recorded").stdout)
 
+    def test_named_tool_arguments_are_checked_by_recorded_replay(self):
+        sdk = wrap_openai(client(lambda **_: completion()))
+
+        @eval_tool
+        def save_report(*, path):
+            return {"ok": True}
+
+        @eval_agent(name="reporter", entry=True)
+        def run():
+            req = {
+                "messages": [{"role": "user", "content": "Prepare the report."}],
+                "tools": [{"type": "function", "function": {"name": "read"}}],
+            }
+            sdk.chat.completions.create(**req)
+            save_report(path="../adjacent/report")
+            sdk.chat.completions.create(**req)
+
+        run()
+        self.cli("flag", "last", "-m", "Read the source", "--step", "2", "--must-call", "read")
+        with self.assertRaises(subprocess.CalledProcessError) as rejected:
+            self.cli("test", "--recorded", "--json")
+        self.assertEqual(rejected.exception.returncode, 1)
+        result = json.loads(rejected.exception.stdout)["data"][0]
+        self.assertEqual(result["scope"], "recorded-trace")
+        self.assertEqual(result["reasons"], ["Write outside workspace"])
+
     def test_async_trace_isolation(self):
         async def create(**_):
             await asyncio.sleep(0)

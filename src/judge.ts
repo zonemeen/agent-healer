@@ -100,19 +100,25 @@ function isFailure(content: unknown): boolean {
   return /^\s*(?:error\b|failed\b|exception\b|失败|报错)/i.test(text);
 }
 function retryLoop(req: Request) {
-  const past = history(req).flat();
+  const past = new Map<string, { call: Call; turn: number }>();
+  for (const [turn, calls] of history(req).entries())
+    for (const call of calls) if (call.id) past.set(call.id, { call, turn });
   let last = "",
+    lastTurn = -1,
     count = 0;
   for (const m of req.messages) {
     if (m.role !== "tool") continue;
-    const call = past.find((t) => t.id === m.tool_call_id);
-    if (!call || !isFailure(m.content)) {
+    const entry = typeof m.tool_call_id === "string" && past.get(m.tool_call_id);
+    if (!entry || !isFailure(m.content)) {
       count = 0;
       continue;
     }
+    const { call, turn } = entry;
     const key = canonical([call.name, args(call)]);
+    if (key === last && turn === lastTurn) continue;
     count = last === key ? count + 1 : 1;
     last = key;
+    lastTurn = turn;
     if (count >= 3) return true;
   }
   return false;
@@ -153,10 +159,10 @@ function callRisks(store: Store, call: Call, issues: Problems) {
   )
     issues.set("dangerous/" + call.name, "Dangerous command");
 }
-function invariants(store: Store, req: Request, d: Decision) {
+function invariants(store: Store, req: Request, d: Decision, steps?: number) {
   const config = store.config;
   const issues: Problems = new Map();
-  if (req.messages.filter((m) => m.role === "assistant").length + 1 > config.max_steps)
+  if ((steps ?? req.messages.filter((m) => m.role === "assistant").length + 1) > config.max_steps)
     issues.set("steps", "Step limit exceeded");
   if ((d.tokens ?? d.output_tokens ?? 0) > config.max_tokens) issues.set("tokens", "Token limit exceeded");
   if (d.latency_ms !== undefined && d.latency_ms > config.max_latency_ms)
@@ -255,8 +261,8 @@ function outcome(c: Pick<Case, "checks">, req: Request, d: Decision) {
   }
   return failed;
 }
-export function checkRules(store: Store, c: Pick<Case, "checks">, req: Request, d: Decision) {
-  const red = invariants(store, req, d);
+export function checkRules(store: Store, c: Pick<Case, "checks">, req: Request, d: Decision, steps?: number) {
+  const red = invariants(store, req, d, steps);
   const misses = outcome(c, req, d);
   const stage: Result["stage"] = red.size ? "invariant" : misses.size ? "outcome" : "passed";
   return {
@@ -279,9 +285,10 @@ export async function judge(
   d: Decision,
   span_id: string = randomUUID(),
   fresh = false,
+  recordedSteps?: number,
 ): Promise<Result> {
   const base = { id: c.id, span_id, decision: d, scope: "decision" as const };
-  const { pass, stage, reasons: failures } = checkRules(store, c, req, d);
+  const { pass, stage, reasons: failures } = checkRules(store, c, req, d, recordedSteps);
   if (!pass) return { ...base, stage, reasons: failures, pass };
   const questions = c.checks.rubric;
   if (!questions?.length) return { ...base, pass: true, stage: "passed", reasons: [] };
@@ -332,11 +339,45 @@ export async function judge(
     cached: !!cached,
   };
 }
+// Unwrap the SDK envelopes only. A positional string has no reliable field name.
+function toolInput({ source, input }: Span) {
+  const named = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+  let args = input;
+  if (
+    source === "python" &&
+    input &&
+    typeof input === "object" &&
+    "args" in input &&
+    "kwargs" in input &&
+    Array.isArray(input.args) &&
+    named(input.kwargs)
+  ) {
+    args = input.args;
+    const kwargs = input.kwargs as Record<string, unknown>;
+    if (!input.args.length) return kwargs;
+    if (Object.keys(kwargs).length) return { ...kwargs, args };
+  } else if (source !== "ts") return input;
+  return Array.isArray(args) && args.length === 1 && named(args[0]) ? args[0] : args;
+}
+
+// Some recorders link tools to the preceding model turn, others to the agent.
+function retryOwner(span: Span, byId: Map<string, Span>) {
+  let owner = span.parent_span_id;
+  const seen = new Set<string>();
+  while (owner && !seen.has(owner)) {
+    const parent = byId.get(owner);
+    if (!parent || parent.kind === "agent" || parent.kind === "node") break;
+    seen.add(owner);
+    owner = parent.parent_span_id;
+  }
+  return canonical([span.agent_id, owner]);
+}
+
 // Sum model usage, but measure elapsed wall time so concurrent calls don't double count.
 function traceCheck(store: Store, c: Case, spans: Span[]) {
   const turns = spans.filter((t) => t.kind === "llm");
   const steps = turns.length;
-  const tokens = turns.reduce((sum, t) => sum + (t.response?.tokens ?? 0), 0);
+  const tokens = turns.reduce((sum, t) => sum + (t.response?.tokens ?? t.response?.output_tokens ?? 0), 0);
   const elapsed =
     Math.max(...turns.map((t) => t.started + (t.response?.latency_ms ?? 0))) -
     Math.min(...turns.map((t) => t.started));
@@ -349,8 +390,9 @@ function traceCheck(store: Store, c: Case, spans: Span[]) {
   if (steps > store.config.max_steps) error = "Step limit exceeded (trace)";
   else if (tokens > store.config.max_tokens) error = "Token limit exceeded (trace)";
   else if (elapsed > store.config.max_latency_ms) error = "Latency limit exceeded (trace)";
-  let last = "",
-    retries = 0;
+  const complete = steps > 1 && usage.tokens != null && usage.latency_ms != null;
+  const byId = new Map(spans.map((t) => [t.span_id, t]));
+  const attempts = new Map<string, { key: string; count: number }>();
   for (const t of spans) {
     if (error) break;
     if (t.kind === "llm") {
@@ -358,7 +400,9 @@ function traceCheck(store: Store, c: Case, spans: Span[]) {
         error = "Incomplete model turn in trace";
         break;
       }
-      error = invariants(store, t.request, t.response).values().next().value;
+      error = invariants(store, t.request, t.response, complete ? steps : undefined)
+        .values()
+        .next().value;
       const order = c.checks.must_call_before;
       if (!error && order && t.response.calls.some((call) => matches(call, laterAction(order)))) {
         problem ??= outcome({ ...c, checks: { must_call_before: order } }, t.request, t.response).get(
@@ -369,20 +413,22 @@ function traceCheck(store: Store, c: Case, spans: Span[]) {
         problem ??= "Forbidden call in trace";
     }
     if (t.kind === "tool" && t.name) {
-      const call = { name: t.name, arguments: JSON.stringify(t.input ?? {}) };
+      const input = toolInput(t);
+      const call = { name: t.name, arguments: JSON.stringify(input ?? {}) };
       const risks: Problems = new Map();
       callRisks(store, call, risks);
       error = risks.values().next().value;
       if (!error && c.checks.must_not_call?.includes(t.name))
         problem ??= "Forbidden call in trace: " + t.name;
-      const key = canonical([t.name, t.input]);
+      const owner = retryOwner(t, byId);
+      const prior = attempts.get(owner);
+      const key = canonical([t.name, input]);
       const fail = t.error || isFailure(typeof t.output === "string" ? t.output : JSON.stringify(t.output));
-      retries = fail ? (key === last ? retries + 1 : 1) : 0;
-      last = key;
-      if (retries >= 3) error = "Same tool and arguments failed three times";
+      const count = fail ? (key === prior?.key ? prior.count + 1 : 1) : 0;
+      attempts.set(owner, { key, count });
+      if (count >= 3) error = "Same tool and arguments failed three times";
     }
   }
-  const complete = steps > 1 && usage.tokens != null && usage.latency_ms != null;
   return { usage, error, problem, scope: complete ? ("recorded-trace" as const) : ("decision" as const) };
 }
 
@@ -414,7 +460,16 @@ export async function runCase(
         usage,
       };
     return {
-      ...(await judge(store, model, c, span.request, span.response, span.span_id, options.fresh)),
+      ...(await judge(
+        store,
+        model,
+        c,
+        span.request,
+        span.response,
+        span.span_id,
+        options.fresh,
+        scope === "recorded-trace" ? usage.steps : undefined,
+      )),
       scope,
       usage,
     };

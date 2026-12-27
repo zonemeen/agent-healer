@@ -6,6 +6,8 @@ import { listen, proxy } from "../dist/proxy.js";
 import { bindPrompt, evalAgent, evalTool, wrapOpenAI } from "../dist/sdk.js";
 import { z } from "zod";
 import { Codex, decide } from "../dist/model.js";
+import { runCase } from "../dist/judge.js";
+import { flag } from "../dist/cases.js";
 import { answer, call, fake, request, tool, workspace } from "./helpers.mjs";
 
 test("Codex serializes quoted file contents exactly once and preserves mixed tool signatures", async (t) => {
@@ -136,6 +138,36 @@ test("TS wrapper keeps async parent-child relationships separate and sync tools 
   );
   assert.equal(spans[0].response.calls[0].name, "read");
   assert.equal(store.db.prepare("select count(distinct trace_id) n from spans").get().n, 2);
+});
+
+test("the recorded TS tool envelope preserves named path checks without executing a write", async (t) => {
+  const s = workspace(t);
+  const saved = process.env.HEALER_ROOT;
+  process.env.HEALER_ROOT = s.root;
+  t.after(() => {
+    if (saved === undefined) delete process.env.HEALER_ROOT;
+    else process.env.HEALER_ROOT = saved;
+  });
+  const save = evalTool("save_report")(() => ({ ok: true }));
+  const api = wrapOpenAI({
+    chat: {
+      completions: {
+        async create() {
+          return { choices: [{ message: { content: "ready" } }], usage: { total_tokens: 2 } };
+        },
+      },
+    },
+  });
+  const run = evalAgent("worker")(async () => {
+    await api.chat.completions.create(request());
+    save({ path: "../adjacent/report" });
+    await api.chat.completions.create(request());
+  });
+  await run();
+  const c = await flag(s, fake(), "last", "Check response", { step: 2, contains: "ready" });
+  const result = await runCase(s, fake(), c, { recorded: true });
+  assert.equal(result.scope, "recorded-trace");
+  assert.deepEqual(result.reasons, ["Write outside workspace"]);
 });
 
 test("CLI rejects invalid inputs, has useful exit codes and never invokes a model for recorded checks", async (t) => {
