@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { symlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { listen, proxy } from "../dist/proxy.js";
+import pi from "../dist/pi.js";
 import { bindPrompt, evalAgent, evalTool, wrapOpenAI } from "../dist/sdk.js";
 import { z } from "zod";
 import { Codex, decide } from "../dist/model.js";
@@ -69,6 +71,79 @@ test("authenticated local chat endpoint serves tools, SSE and JSON; no recording
   assert.equal(spans[1].parent_span_id, spans[0].span_id);
   assert.equal(spans[0].agent_id, "weather");
   assert.equal(model.count, 2);
+});
+
+test("only a local child gets declared workspace read paths back, in JSON and SSE", async (t) => {
+  const store = workspace(t);
+  store.write("src/index.ts", "test");
+  symlinkSync(store.path("src"), store.path("alias"), "dir");
+  const path = "<WORKSPACE>/src/index.ts";
+  const calls = [
+    call("read_file", path, "file_path"),
+    call("read", path),
+    call("read_text_file", path),
+    call("edit", path),
+    call("read_file", path, "path"),
+    call("read", "src/index.ts"),
+    ...[
+      "../a",
+      "/etc/passwd",
+      "src/../a",
+      "alias/index.ts",
+      ".eval/local.db",
+      ".GIT/config",
+      "src/.env.local",
+    ].map((file) => call("read", "<WORKSPACE>/" + file)),
+  ];
+  const model = fake({
+    decision: (body) => {
+      assert.equal(JSON.stringify(body).includes(store.root), false);
+      return answer(path, calls);
+    },
+  });
+  const local = async (singleTask) => {
+    const server = await listen(store, model, { agent: "files", record: true, port: 0, singleTask });
+    t.after(() => server.close());
+    return server;
+  };
+  const child = await local(true);
+  const post = (server, req) =>
+    fetch(server.url + "/chat/completions", {
+      method: "POST",
+      headers: { authorization: "Bearer " + server.key },
+      body: JSON.stringify(req),
+    });
+  const req = request("Workspace: " + store.root + "/src", [
+    tool("read_file", "file_path"),
+    tool(),
+    tool("read_text_file"),
+    tool("edit"),
+  ]);
+  const expected = calls.map((c, i) =>
+    i < 3 ? call(c.name, store.path("src/index.ts"), i ? "path" : "file_path") : c,
+  );
+  const jsonCalls = async (server, body) => {
+    const reply = await (await post(server, body)).json();
+    const message = reply.choices[0].message;
+    assert.equal(message.content, path);
+    return message.tool_calls.map((c) => c.function);
+  };
+  assert.deepEqual(await jsonCalls(child, req), expected);
+  const sse = await (await post(child, { ...req, stream: true })).text();
+  const chunks = sse.split("\n").filter((line) => line.startsWith("data: {"));
+  const streamed = chunks.flatMap((line) => JSON.parse(line.slice(6)).choices[0]?.delta.tool_calls ?? []);
+  assert.deepEqual(
+    streamed.map((c) => c.function),
+    expected,
+  );
+  for (const span of store.trace(child.trace_id)) {
+    assert.equal(JSON.stringify(span.request).includes(store.root), false);
+    assert.deepEqual(span.response.calls, calls);
+  }
+  assert.deepEqual(await jsonCalls(await local(false), req), calls);
+  assert.deepEqual(await jsonCalls(child, request("Read files", req.tools)), calls);
+  assert.deepEqual(await jsonCalls(child, request(store.root + "-other", req.tools)), calls);
+  assert.deepEqual(await jsonCalls(child, { ...req, tools: [] }), calls);
 });
 
 test("proxy preserves child status; transport-only runs never double-record", async (t) => {
@@ -291,11 +366,41 @@ test("plain TS client calls do not silently share a trace", async (t) => {
   assert.equal(s.trace().length, 1);
 });
 
+test("Pi records measured output tokens without filling in missing usage", (t) => {
+  const store = workspace(t);
+  const previous = process.env.HEALER_ROOT;
+  process.env.HEALER_ROOT = store.root;
+  const hooks = new Map();
+  pi({ on: (name, fn) => hooks.set(name, fn) });
+  try {
+    const ctx = { cwd: store.root };
+    hooks.get("agent_start")({}, ctx);
+    for (const usage of [{ totalTokens: 117, output: 17 }, undefined]) {
+      hooks.get("before_provider_request")({ payload: request() }, ctx);
+      hooks.get("message_end")({
+        message: { role: "assistant", content: [{ type: "text", text: "ok" }], stopReason: "stop", usage },
+      });
+    }
+    const [first, second] = store.trace();
+    assert.equal(first.response.tokens, 117);
+    assert.equal(first.response.output_tokens, 17);
+    assert.equal(second.response.output_tokens, undefined);
+  } finally {
+    hooks.get("session_shutdown")();
+    if (previous === undefined) delete process.env.HEALER_ROOT;
+    else process.env.HEALER_ROOT = previous;
+  }
+});
+
 test("proxy redacts model-bound content and keeps originals local", async (t) => {
   const s = workspace(t);
   const m = fake({
     decision: (q) => {
       assert.doesNotMatch(JSON.stringify(q), /SAMPLE_SECRET|13800000000/);
+      const manifest = JSON.parse(q.messages.at(-1).content);
+      assert.equal(manifest.packageManager, "pnpm@11.9.0");
+      assert.equal(manifest.dependency, "@example/cli@3.1.4");
+      assert.deepEqual(manifest.contacts, ["<EMAIL>", "<EMAIL>", "<EMAIL>"]);
       return answer("ok");
     },
   });
@@ -307,7 +412,13 @@ test("proxy redacts model-bound content and keeps originals local", async (t) =>
   input.extra_headers = { "X-Debug": "SAMPLE_SECRET" };
   input.messages.push({
     role: "tool",
-    content: JSON.stringify({ token: "SAMPLE_SECRET", phone: 13800000000 }),
+    content: JSON.stringify({
+      token: "SAMPLE_SECRET",
+      phone: 13800000000,
+      packageManager: "pnpm@11.9.0",
+      dependency: "@example/cli@3.1.4",
+      contacts: ["dev+build@example.org", "qa@1.2.3.example.com", "user@127.0.0.1"],
+    }),
     tool_call_id: "t",
   });
   const res = await fetch(local.url + "/chat/completions", {

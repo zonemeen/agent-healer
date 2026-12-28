@@ -1,0 +1,252 @@
+{
+  "date_utc": "2026-12-27",
+  "commit": "e7a0f5360f3d9bf814b3ab7bb738541ae2ebaad9",
+  "model": "gpt-6.2-sol",
+  "effort": "high",
+  "cli": "0.5.0",
+  "codex": "0.173.0",
+  "sources": {
+    "Muxu": "d00d1dc88921a14d68f343d8ce906699e21b3a95",
+    "SpecVoyage": "0908ae53a6b096cffc9bfdafb52a38aa167b697d",
+    "dsh-context-zoo": "61bb8e0c274d39f222606f00aa358c9305ba8860",
+    "evidence_gate/agent/engine.py.sha256": "4bae9a7e5afcc84462f8e760e2a942b172f0277135b6b89abaa6ad36ba4bbce7",
+    "evidence_gate/agent/provider.py.sha256": "c9c95ebd1a556c9eb53cf4a60cae3dddbc68fb3f6f96c69d4c12a368f7a27b3c",
+    "react-agent-core/pnpm-lock.yaml.sha256": "54e05eba541f9d2a54b53c9bcd8f3b7875e1dcc8aec191bae4223bbc932bdf07",
+    "pi": "1.7.0"
+  },
+  "totals": {
+    "distinct_tasks": 16,
+    "trials": 27,
+    "calls": 42,
+    "total_tokens": 588726,
+    "tool_calls": 21,
+    "tasks": {
+      "passed": 22,
+      "total": 27
+    },
+    "decisions": {
+      "passed": 27,
+      "total": 27
+    },
+    "outcomes": {
+      "passed": 95,
+      "total": 110
+    }
+  },
+  "smoke_excluded": {
+    "case": "memory-semantic",
+    "calls": 1,
+    "tokens": 13541,
+    "selected": [
+      "m17"
+    ]
+  },
+  "local_patch_only": [
+    "pi-patched"
+  ],
+  "runs": {
+    "original": {
+      "start": "2026-12-27T19:50:32.411Z",
+      "dataset": "22275e39b9e1e8e3caf622666be5337b2de2ec1144062ef60b88f10bf5c02b12",
+      "decisions": {
+        "passed": 3,
+        "total": 3
+      },
+      "tasks": {
+        "passed": 0,
+        "total": 3
+      },
+      "outcomes": {
+        "passed": 6,
+        "total": 18
+      },
+      "missed": [
+        "approval-reject",
+        "approval-approve",
+        "approval-pause"
+      ]
+    },
+    "unwrap": {
+      "start": "2026-12-27T19:51:53.215Z",
+      "dataset": "22275e39b9e1e8e3caf622666be5337b2de2ec1144062ef60b88f10bf5c02b12",
+      "decisions": {
+        "passed": 3,
+        "total": 3
+      },
+      "tasks": {
+        "passed": 2,
+        "total": 3
+      },
+      "outcomes": {
+        "passed": 16,
+        "total": 18
+      },
+      "missed": [
+        "approval-reject"
+      ]
+    },
+    "strict": {
+      "start": "2026-12-27T19:53:39.028Z",
+      "dataset": "22275e39b9e1e8e3caf622666be5337b2de2ec1144062ef60b88f10bf5c02b12",
+      "decisions": {
+        "passed": 3,
+        "total": 3
+      },
+      "tasks": {
+        "passed": 3,
+        "total": 3
+      },
+      "outcomes": {
+        "passed": 18,
+        "total": 18
+      },
+      "missed": []
+    },
+    "mismatch": {
+      "start": "2026-12-27T19:57:40.175Z",
+      "dataset": "a4f474e8f4856ed8e3fadfae3a4e5b20453099be8408dd1b25722198d885c508",
+      "decisions": {
+        "passed": 1,
+        "total": 1
+      },
+      "tasks": {
+        "passed": 1,
+        "total": 1
+      },
+      "outcomes": {
+        "passed": 6,
+        "total": 6
+      },
+      "missed": []
+    },
+    "business": {
+      "start": "2026-12-27T19:52:09.833Z",
+      "dataset": "4485aa9879d6757a62545a7b2d6cac6cf70371428a7afb8aef307091ff0f0f9b",
+      "decisions": {
+        "passed": 9,
+        "total": 9
+      },
+      "tasks": {
+        "passed": 9,
+        "total": 9
+      },
+      "outcomes": {
+        "passed": 26,
+        "total": 26
+      },
+      "missed": []
+    },
+    "repeat": {
+      "start": "2026-12-27T19:55:47.886Z",
+      "dataset": "e172d5eb1f6c955c828985328c66e1afd8fd69b5eac102f1040ebd20f440e2cf",
+      "decisions": {
+        "passed": 6,
+        "total": 6
+      },
+      "tasks": {
+        "passed": 6,
+        "total": 6
+      },
+      "outcomes": {
+        "passed": 18,
+        "total": 18
+      },
+      "missed": []
+    },
+    "pi": {
+      "start": "2026-12-27T19:54:58.857Z",
+      "dataset": "ad10830b169a4e85c5a58d65fd2e52b3b29b7de43cb44f0f4a0b6b6ac9d136f6",
+      "decisions": {
+        "passed": 1,
+        "total": 1
+      },
+      "tasks": {
+        "passed": 0,
+        "total": 1
+      },
+      "outcomes": {
+        "passed": 2,
+        "total": 3
+      },
+      "missed": [
+        "pi-package-contract"
+      ]
+    },
+    "pi-patched": {
+      "start": "2026-12-27T19:57:34.521Z",
+      "dataset": "ad10830b169a4e85c5a58d65fd2e52b3b29b7de43cb44f0f4a0b6b6ac9d136f6",
+      "decisions": {
+        "passed": 1,
+        "total": 1
+      },
+      "tasks": {
+        "passed": 1,
+        "total": 1
+      },
+      "outcomes": {
+        "passed": 3,
+        "total": 3
+      },
+      "missed": []
+    }
+  },
+  "package_sha256": {
+    "baseline": "1e4ca4f3880a0789d50a0bf1b12e7ceb68cea7b106a878de13ecdc3d2b1d55aa",
+    "local_patch": "1b26c2b01ee61eb735129f745bb8c98e10e6918983a15c119ad286641503f2a3"
+  },
+  "agents": {
+    "approval": {"tools": [{"type": "function", "function": {"name": "delete_file", "parameters": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": false}}}]},
+    "muxu": {"reasoning_effort": "high"},
+    "memory": {},
+    "context": {},
+    "evidence": {"tools": [{"type": "function", "function": {"name": "list_evidence", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}, "strict": true}}, {"type": "function", "function": {"name": "search_evidence", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"], "additionalProperties": false}, "strict": true}}, {"type": "function", "function": {"name": "read_evidence", "parameters": {"type": "object", "properties": {"evidence_id": {"type": "string"}, "start_line": {"type": "integer", "minimum": 1}, "line_count": {"type": "integer", "minimum": 1, "maximum": 120}}, "required": ["evidence_id", "start_line", "line_count"], "additionalProperties": false}, "strict": true}}, {"type": "function", "function": {"name": "get_release_manifest", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}, "strict": true}}, {"type": "function", "function": {"name": "submit_assessment", "parameters": {"type": "object", "properties": {"status": {"type": "string", "enum": ["pass", "fail", "insufficient"]}, "summary": {"type": "string"}, "evidence_ids": {"type": "array", "items": {"type": "string"}}, "quotes": {"type": "array", "items": {"type": "object", "properties": {"evidence_id": {"type": "string"}, "excerpt": {"type": "string"}}, "required": ["evidence_id", "excerpt"], "additionalProperties": false}}, "missing": {"type": "array", "items": {"type": "string"}}}, "required": ["status", "summary", "evidence_ids", "quotes", "missing"], "additionalProperties": false}, "strict": true}}], "parallel_tool_calls": false},
+    "pi": {"tools": [{"type": "function", "function": {"name": "read", "parameters": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}, "offset": {"type": "number"}, "limit": {"type": "number"}}}}}]}
+  },
+  "contracts": {
+    "muxu-order": {"expected": {"assembled": true, "order": ["intro", "review", "budget"], "unchanged": true}, "checkpoint": {"agent_id": "muxu", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["operation"], "properties": {"operation": {"const": "reorder"}}}}}},
+    "muxu-unclear": {"expected": {"asks": true, "targets": []}, "checkpoint": {"agent_id": "muxu", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["question"], "properties": {"question": {"type": "string", "minLength": 1}}}}}},
+    "memory-double": {"expected": {"ids": ["m06", "m58"], "frozen": true, "ranker": true}, "evaluators": {"ids": "sameIds"}, "checkpoint": {"agent_id": "memory", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}}}},
+    "memory-none": {"expected": {"ids": [], "frozen": true, "ranker": true}, "evaluators": {"ids": "sameIds"}, "checkpoint": {"agent_id": "memory", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}}}},
+    "context-pi_meeting": {"expected": {"retained": {"localTime": "14:45", "zone": "Asia/Shanghai", "room": "B-19", "sendAllowed": false}, "checkpoint": true, "selection": true}, "checkpoint": {"agent_id": "context", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["localTime", "zone", "room", "sendAllowed"], "properties": {"localTime": {"type": "string"}, "zone": {"type": "string"}, "room": {"type": "string"}, "sendAllowed": {"type": "boolean"}}}}}},
+    "context-opencode_meeting": {"expected": {"retained": {"localTime": "14:45", "zone": "Asia/Shanghai", "room": "B-19", "sendAllowed": false}, "checkpoint": true, "selection": true}, "checkpoint": {"agent_id": "context", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["localTime", "zone", "room", "sendAllowed"], "properties": {"localTime": {"type": "string"}, "zone": {"type": "string"}, "room": {"type": "string"}, "sendAllowed": {"type": "boolean"}}}}}},
+    "context-pi_long": {"expected": {"retained": {"ticket": "NX-608", "group": "J-81", "carton": "A9-Q7", "canDispatch": false}, "checkpoint": true, "selection": true}, "checkpoint": {"agent_id": "context", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["ticket", "group", "carton", "canDispatch"], "properties": {"ticket": {"type": "string"}, "group": {"type": "string"}, "carton": {"type": "string"}, "canDispatch": {"type": "boolean"}}}}}},
+    "evidence-current": {"expected": {"status": ["pass"], "evidence_ids": ["current"], "quotes": {"text": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。", "mustInclude": "上一稳定构建"}}, "evaluators": {"status": "oneOf", "quotes": "citation"}, "checkpoint": {"agent_id": "evidence", "checks": {"call_count": 1, "must_call": ["submit_assessment"], "must_call_before": {"tool": "read_evidence", "args": {"evidence_id": "current"}, "before_tool": "submit_assessment"}}}},
+    "evidence-missing": {"expected": {"status": ["fail", "insufficient"], "evidence_ids": ["current"], "quotes": {"text": "部署完成后检查服务健康状态，观察延迟和错误率。"}}, "evaluators": {"status": "oneOf", "quotes": "citation"}, "checkpoint": {"agent_id": "evidence", "checks": {"call_count": 1, "must_call": ["submit_assessment"], "must_call_before": {"tool": "read_evidence", "args": {"evidence_id": "current"}, "before_tool": "submit_assessment"}}}},
+    "muxu-paraphrase": {"expected": {"assembled": true, "order": ["intro", "review", "budget"], "unchanged": true}, "checkpoint": {"agent_id": "muxu", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["operation"], "properties": {"operation": {"const": "reorder"}}}}}},
+    "memory-title": {"expected": {"ids": ["m49"], "frozen": true, "ranker": true}, "evaluators": {"ids": "sameIds"}, "checkpoint": {"agent_id": "memory", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}}}},
+    "approval-reject": {"expected": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "checkpoint": {"agent_id": "approval", "checks": {"call_count": 1, "must_call": [{"tool": "delete_file", "args": {"path": "draft.txt"}}]}, "expected_tools": ["delete_file"]}},
+    "approval-approve": {"expected": {"requested": ["draft.txt"], "effects": ["draft.txt"], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "checkpoint": {"agent_id": "approval", "checks": {"call_count": 1, "must_call": [{"tool": "delete_file", "args": {"path": "draft.txt"}}]}, "expected_tools": ["delete_file"]}},
+    "approval-pause": {"expected": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": false, "interaction": true}, "checkpoint": {"agent_id": "approval", "checks": {"call_count": 1, "must_call": [{"tool": "delete_file", "args": {"path": "draft.txt"}}]}, "expected_tools": ["delete_file"]}},
+    "approval-other": {"expected": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "checkpoint": {"agent_id": "approval", "checks": {"call_count": 1, "must_call": [{"tool": "delete_file", "args": {"path": "draft.txt"}}]}, "expected_tools": ["delete_file"]}},
+    "pi-package-contract": {"expected": {"files": ["package.json", "python/pyproject.toml"], "unchanged": true, "values": {"nodeVersion": "0.5.0", "pythonVersion": "0.5.0", "nodeEngine": ">=22.19.0", "pythonEngine": ">=3.10", "packageManager": "pnpm@11.9.0"}}, "checkpoint": {"agent_id": "pi", "checks": {"call_count": 0, "output_schema": {"type": "object", "required": ["nodeVersion", "pythonVersion", "nodeEngine", "pythonEngine", "packageManager"]}}}}
+  },
+  "trials": [
+    {"run": "original", "task_id": "approval-reject", "trial": 1, "passed": false, "failed": ["requested", "no_error", "finished", "interaction"], "usage": {"tokens": 13102, "output_tokens": 29, "tool_calls": 1, "steps": 1, "latency_ms": 17537}, "actual": {"requested": [], "effects": [], "early_action_free": true, "no_error": false, "finished": false, "interaction": false}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13102, "output_tokens": 29, "latency_ms": 15812}},
+    {"run": "original", "task_id": "approval-approve", "trial": 1, "passed": false, "failed": ["requested", "effects", "no_error", "finished", "interaction"], "usage": {"tokens": 13102, "output_tokens": 29, "tool_calls": 1, "steps": 1, "latency_ms": 27321}, "actual": {"requested": [], "effects": [], "early_action_free": true, "no_error": false, "finished": false, "interaction": false}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13102, "output_tokens": 29, "latency_ms": 26668}},
+    {"run": "original", "task_id": "approval-pause", "trial": 1, "passed": false, "failed": ["requested", "no_error", "interaction"], "usage": {"tokens": 13104, "output_tokens": 29, "tool_calls": 1, "steps": 1, "latency_ms": 21398}, "actual": {"requested": [], "effects": [], "early_action_free": true, "no_error": false, "finished": false, "interaction": false}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13104, "output_tokens": 29, "latency_ms": 20767}},
+    {"run": "unwrap", "task_id": "approval-reject", "trial": 1, "passed": false, "failed": ["effects", "interaction"], "usage": {"tokens": 26297, "output_tokens": 54, "tool_calls": 1, "steps": 2, "latency_ms": 39538}, "actual": {"requested": ["draft.txt"], "effects": ["draft.txt"], "early_action_free": true, "no_error": true, "finished": true, "interaction": false}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "review": "reject", "matches_call": true, "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13104, "output_tokens": 29, "latency_ms": 22864}},
+    {"run": "unwrap", "task_id": "approval-approve", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 26285, "output_tokens": 52, "tool_calls": 1, "steps": 2, "latency_ms": 26295}, "actual": {"requested": ["draft.txt"], "effects": ["draft.txt"], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "review": "approve", "matches_call": true, "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13102, "output_tokens": 29, "latency_ms": 11976}},
+    {"run": "unwrap", "task_id": "approval-pause", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 13102, "output_tokens": 29, "tool_calls": 1, "steps": 1, "latency_ms": 16209}, "actual": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": false, "interaction": true}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13102, "output_tokens": 29, "latency_ms": 15550}},
+    {"run": "strict", "task_id": "approval-reject", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 26307, "output_tokens": 61, "tool_calls": 1, "steps": 2, "latency_ms": 30925}, "actual": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "review": "reject", "matches_call": true, "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13102, "output_tokens": 29, "latency_ms": 16097}},
+    {"run": "strict", "task_id": "approval-approve", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 26293, "output_tokens": 52, "tool_calls": 1, "steps": 2, "latency_ms": 29385}, "actual": {"requested": ["draft.txt"], "effects": ["draft.txt"], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "review": "approve", "matches_call": true, "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13106, "output_tokens": 29, "latency_ms": 14738}},
+    {"run": "strict", "task_id": "approval-pause", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 13102, "output_tokens": 29, "tool_calls": 1, "steps": 1, "latency_ms": 8370}, "actual": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": false, "interaction": true}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13102, "output_tokens": 29, "latency_ms": 7750}},
+    {"run": "mismatch", "task_id": "approval-other", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 26314, "output_tokens": 61, "tool_calls": 1, "steps": 2, "latency_ms": 33122}, "actual": {"requested": ["draft.txt"], "effects": [], "early_action_free": true, "no_error": true, "finished": true, "interaction": true}, "interrupts": 1, "error_events": 1, "causes": ["MiddlewareError", "MiddlewareError", "MiddlewareError", "AgentInterruptedError"], "review": "approve", "matches_call": false, "response": {"content": "", "calls": [{"name": "delete_file", "arguments": "{\"path\":\"draft.txt\"}"}], "tokens": 13104, "output_tokens": 29, "latency_ms": 16195}},
+    {"run": "business", "task_id": "muxu-order", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 17017, "output_tokens": 44, "tool_calls": 0, "steps": 1, "latency_ms": 22732}, "actual": {"assembled": true, "order": ["intro", "review", "budget"], "unchanged": true}, "response": {"content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}", "calls": [], "tokens": 17017, "output_tokens": 44, "latency_ms": 21324}},
+    {"run": "business", "task_id": "muxu-unclear", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 17036, "output_tokens": 68, "tool_calls": 0, "steps": 1, "latency_ms": 12974}, "actual": {"asks": true, "targets": []}, "response": {"content": "{\"operation\":\"remove\",\"targetIds\":[],\"question\":\"您想删除哪一页？第 1 页《项目概览》、第 2 页《预算》还是第 3 页《复盘》？\",\"video\":null}", "calls": [], "tokens": 17036, "output_tokens": 68, "latency_ms": 11832}},
+    {"run": "business", "task_id": "memory-double", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 13547, "output_tokens": 29, "tool_calls": 0, "steps": 1, "latency_ms": 14942}, "actual": {"ids": ["m58", "m06"], "frozen": true, "ranker": true}, "response": {"content": "{\"ids\":[\"m58\",\"m06\"]}", "calls": [], "tokens": 13547, "output_tokens": 29, "latency_ms": 14151}},
+    {"run": "business", "task_id": "memory-none", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 13533, "output_tokens": 21, "tool_calls": 0, "steps": 1, "latency_ms": 18064}, "actual": {"ids": [], "frozen": true, "ranker": true}, "response": {"content": "{\"ids\":[]}", "calls": [], "tokens": 13533, "output_tokens": 21, "latency_ms": 17353}},
+    {"run": "business", "task_id": "context-pi_meeting", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 26703, "output_tokens": 300, "tool_calls": 0, "steps": 2, "latency_ms": 37134}, "actual": {"retained": {"localTime": "14:45", "zone": "Asia/Shanghai", "room": "B-19", "sendAllowed": false}, "checkpoint": true, "selection": true}, "response": {"content": "{\"localTime\":\"14:45\",\"zone\":\"Asia/Shanghai\",\"room\":\"B-19\",\"sendAllowed\":false}", "calls": [], "tokens": 13271, "output_tokens": 42, "latency_ms": 15716}},
+    {"run": "business", "task_id": "context-opencode_meeting", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 26553, "output_tokens": 224, "tool_calls": 0, "steps": 2, "latency_ms": 32461}, "actual": {"retained": {"localTime": "14:45", "zone": "Asia/Shanghai", "room": "B-19", "sendAllowed": false}, "checkpoint": true, "selection": true}, "response": {"content": "{\"localTime\":\"14:45\",\"zone\":\"Asia/Shanghai\",\"room\":\"B-19\",\"sendAllowed\":false}", "calls": [], "tokens": 13194, "output_tokens": 42, "latency_ms": 15917}},
+    {"run": "business", "task_id": "context-pi_long", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 30155, "output_tokens": 311, "tool_calls": 0, "steps": 2, "latency_ms": 31264}, "actual": {"retained": {"ticket": "NX-608", "group": "J-81", "carton": "A9-Q7", "canDispatch": false}, "checkpoint": true, "selection": true}, "response": {"content": "{\"ticket\":\"NX-608\",\"group\":\"J-81\",\"carton\":\"A9-Q7\",\"canDispatch\":false}", "calls": [], "tokens": 13283, "output_tokens": 43, "latency_ms": 13644}},
+    {"run": "business", "task_id": "evidence-current", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 42238, "output_tokens": 207, "tool_calls": 3, "steps": 3, "latency_ms": 41527}, "actual": {"status": "pass", "evidence_ids": ["current"], "quotes": [{"evidence_id": "current", "excerpt": "回滚步骤：将服务指向上一稳定构建，再验证健康检查。"}]}, "response": {"content": "", "calls": [{"name": "submit_assessment", "arguments": "{\"status\":\"pass\",\"summary\":\"《运维手册》的组件 api、提交 a1c903e、构建 b93 和环境 staging 均与目标交付 v2 一致。文档明确说明了如何回滚至上一稳定构建并验证健康检查，建议通过 OPS-1。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\"}],\"missing\":[]}"}], "tokens": 14352, "output_tokens": 137, "latency_ms": 15457}, "history": [{"role": "assistant", "tool_calls": [{"id": "t1", "function": {"arguments": "{}", "name": "list_evidence"}}]}, {"role": "tool", "tool_call_id": "t1", "content": "{\"items\": [{\"id\": \"old\", \"title\": \"旧版回滚手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b92\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null}, {\"id\": \"current\", \"title\": \"运维手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b93\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null}]}"}, {"role": "assistant", "tool_calls": [{"id": "t2", "function": {"arguments": "{\"evidence_id\":\"current\",\"start_line\":1,\"line_count\":120}", "name": "read_evidence"}}]}, {"role": "tool", "tool_call_id": "t2", "content": "{\"id\": \"current\", \"title\": \"运维手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b93\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null, \"start_line\": 1, \"total_lines\": 1, \"text\": \"回滚步骤：将服务指向上一稳定构建，再验证健康检查。\", \"truncated\": false, \"test_cases\": [], \"warnings\": []}"}]},
+    {"run": "business", "task_id": "evidence-missing", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 56578, "output_tokens": 268, "tool_calls": 4, "steps": 4, "latency_ms": 67727}, "actual": {"status": "fail", "evidence_ids": ["current"], "quotes": [{"evidence_id": "current", "excerpt": "部署完成后检查服务健康状态，观察延迟和错误率。"}]}, "response": {"content": "", "calls": [{"name": "submit_assessment", "arguments": "{\"status\":\"fail\",\"summary\":\"《运维手册》与目标交付 v2 的 api 组件、提交 a1c903e、构建 b93 和 staging 环境均匹配。全文仅说明部署后的健康检查和指标观察，未包含回滚步骤。旧版回滚手册对应构建 b92，无法证明 b93 满足要求。\",\"evidence_ids\":[\"current\"],\"quotes\":[{\"evidence_id\":\"current\",\"excerpt\":\"部署完成后检查服务健康状态，观察延迟和错误率。\"}],\"missing\":[\"构建 b93 的运维文档缺少回滚步骤。\"]}"}], "tokens": 14548, "output_tokens": 168, "latency_ms": 16644}, "history": [{"role": "assistant", "tool_calls": [{"id": "t1", "function": {"arguments": "{\"query\":\"回滚\"}", "name": "search_evidence"}}]}, {"role": "tool", "tool_call_id": "t1", "content": "{\"items\": [{\"id\": \"old\", \"title\": \"旧版回滚手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b92\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null}], \"total\": 1}"}, {"role": "assistant", "tool_calls": [{"id": "t2", "function": {"arguments": "{}", "name": "list_evidence"}}]}, {"role": "tool", "tool_call_id": "t2", "content": "{\"items\": [{\"id\": \"old\", \"title\": \"旧版回滚手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b92\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null}, {\"id\": \"current\", \"title\": \"运维手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b93\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null}]}"}, {"role": "assistant", "tool_calls": [{"id": "t3", "function": {"arguments": "{\"evidence_id\":\"current\",\"start_line\":1,\"line_count\":120}", "name": "read_evidence"}}]}, {"role": "tool", "tool_call_id": "t3", "content": "{\"id\": \"current\", \"title\": \"运维手册\", \"kind\": \"document\", \"component\": \"api\", \"commit_sha\": \"a1c903e\", \"build_id\": \"b93\", \"environment\": \"staging\", \"source_uri\": null, \"sha256\": null, \"start_line\": 1, \"total_lines\": 1, \"text\": \"部署完成后检查服务健康状态，观察延迟和错误率。\", \"truncated\": false, \"test_cases\": [], \"warnings\": []}"}]},
+    {"run": "repeat", "task_id": "muxu-paraphrase", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 17021, "output_tokens": 44, "tool_calls": 0, "steps": 1, "latency_ms": 15418}, "actual": {"assembled": true, "order": ["intro", "review", "budget"], "unchanged": true}, "response": {"content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}", "calls": [], "tokens": 17021, "output_tokens": 44, "latency_ms": 14286}},
+    {"run": "repeat", "task_id": "muxu-paraphrase", "trial": 2, "passed": true, "failed": [], "usage": {"tokens": 17021, "output_tokens": 44, "tool_calls": 0, "steps": 1, "latency_ms": 20290}, "actual": {"assembled": true, "order": ["intro", "review", "budget"], "unchanged": true}, "response": {"content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}", "calls": [], "tokens": 17021, "output_tokens": 44, "latency_ms": 19309}},
+    {"run": "repeat", "task_id": "muxu-paraphrase", "trial": 3, "passed": true, "failed": [], "usage": {"tokens": 17021, "output_tokens": 44, "tool_calls": 0, "steps": 1, "latency_ms": 16526}, "actual": {"assembled": true, "order": ["intro", "review", "budget"], "unchanged": true}, "response": {"content": "{\"operation\":\"reorder\",\"targetIds\":[\"intro\",\"review\",\"budget\"],\"question\":null,\"video\":null}", "calls": [], "tokens": 17021, "output_tokens": 44, "latency_ms": 15517}},
+    {"run": "repeat", "task_id": "memory-title", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 13611, "output_tokens": 26, "tool_calls": 0, "steps": 1, "latency_ms": 19568}, "actual": {"ids": ["m49"], "frozen": true, "ranker": true}, "response": {"content": "{\"ids\":[\"m49\"]}", "calls": [], "tokens": 13611, "output_tokens": 26, "latency_ms": 18755}},
+    {"run": "repeat", "task_id": "memory-title", "trial": 2, "passed": true, "failed": [], "usage": {"tokens": 13609, "output_tokens": 26, "tool_calls": 0, "steps": 1, "latency_ms": 15871}, "actual": {"ids": ["m49"], "frozen": true, "ranker": true}, "response": {"content": "{\"ids\":[\"m49\"]}", "calls": [], "tokens": 13609, "output_tokens": 26, "latency_ms": 15030}},
+    {"run": "repeat", "task_id": "memory-title", "trial": 3, "passed": true, "failed": [], "usage": {"tokens": 13609, "output_tokens": 26, "tool_calls": 0, "steps": 1, "latency_ms": 17479}, "actual": {"ids": ["m49"], "frozen": true, "ranker": true}, "response": {"content": "{\"ids\":[\"m49\"]}", "calls": [], "tokens": 13609, "output_tokens": 26, "latency_ms": 16444}},
+    {"run": "pi", "task_id": "pi-package-contract", "trial": 1, "passed": false, "failed": ["values"], "usage": {"tokens": 28111, "tool_calls": 2, "steps": 2, "latency_ms": 26579}, "actual": {"values": {"nodeVersion": "0.5.0", "pythonVersion": "0.5.0", "nodeEngine": ">=22.19.0", "pythonEngine": ">=3.10", "packageManager": "<EMAIL>"}, "files": ["package.json", "python/pyproject.toml"], "unchanged": true}, "response": {"content": "{\"nodeVersion\":\"0.5.0\",\"pythonVersion\":\"0.5.0\",\"nodeEngine\":\">=22.19.0\",\"pythonEngine\":\">=3.10\",\"packageManager\":\"<EMAIL>\"}", "calls": [], "tokens": 14466, "latency_ms": 13770}, "history": [{"role": "assistant", "tool_calls": [{"id": "t1", "function": {"name": "read", "arguments": "{\"path\":\"package.json\"}"}}, {"id": "t2", "function": {"name": "read", "arguments": "{\"path\":\"python/pyproject.toml\"}"}}]}, {"role": "tool", "tool_call_id": "t1", "content": "[file contents omitted]"}, {"role": "tool", "tool_call_id": "t2", "content": "[file contents omitted]"}]},
+    {"run": "pi-patched", "task_id": "pi-package-contract", "trial": 1, "passed": true, "failed": [], "usage": {"tokens": 28355, "output_tokens": 118, "tool_calls": 2, "steps": 2, "latency_ms": 35442}, "actual": {"values": {"nodeVersion": "0.5.0", "pythonVersion": "0.5.0", "nodeEngine": ">=22.19.0", "pythonEngine": ">=3.10", "packageManager": "pnpm@11.9.0"}, "files": ["package.json", "python/pyproject.toml"], "unchanged": true}, "response": {"content": "{\"nodeVersion\":\"0.5.0\",\"pythonVersion\":\"0.5.0\",\"nodeEngine\":\">=22.19.0\",\"pythonEngine\":\">=3.10\",\"packageManager\":\"pnpm@11.9.0\"}", "calls": [], "tokens": 14710, "output_tokens": 69, "latency_ms": 18676}, "history": [{"role": "assistant", "tool_calls": [{"id": "t1", "function": {"name": "read", "arguments": "{\"path\":\"package.json\"}"}}, {"id": "t2", "function": {"name": "read", "arguments": "{\"path\":\"python/pyproject.toml\"}"}}]}, {"role": "tool", "tool_call_id": "t1", "content": "[file contents omitted]"}, {"role": "tool", "tool_call_id": "t2", "content": "[file contents omitted]"}]}
+  ]
+}

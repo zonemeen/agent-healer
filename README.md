@@ -217,6 +217,8 @@ For a function with a fixed set of required string fields, the Codex adapter acc
 
 One child process represents one task by default. For long-running services, start `healer proxy` by itself and supply `X-Healer-Trace-Id` per task. Use a returned `X-Healer-Span-Id` as `X-Healer-Parent-Span-Id` to link a later call in the same task.
 
+Some local readers require absolute paths. When the child's original messages contain the workspace root, the proxy expands `<WORKSPACE>/…` in declared string arguments named `path` or `file_path` for `read`, `read_file` and `read_text_file`. Only the reply to the child gets the expanded path. Standalone proxies and write tools skip this step. The host still enforces file permissions.
+
 For recorded runs, give each agent invocation its own parent span. Retries are counted per invocation. Overlapping failures of the same tool with the same arguments count as one attempt when timing is available. Older recordings without end times are checked in recorded order. Use named fields such as `{path: "report.txt"}` or Python's `path="report.txt"` for path checks. A bare positional string has no reliable field name.
 
 ### Connect from TypeScript
@@ -375,6 +377,8 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 
 | Run | Result |
 | --- | --- |
+| [Two-model evaluation](docs/validation-paired.md) | After correcting the retail grader, **31/38** live trials met their business requirements and **28/38** passed both decision and business checks. Separately ran 240 airline tool trials and audited five historical telecom traces. [Offline tests](test/paired.test.mjs) |
+| [v0.5.0 project runs](docs/validation-v0.5.0.md) | Across six projects, **27/27** selected decisions passed and **22/27** trials met their business requirements. The [offline test](test/validation.test.mjs) reproduces a simulated deletion after rejection and a package version masked as an email address. |
 | [Backend tests](test/backend.test.mjs) | With an empty executable search path, checked offline recording, a local Chat Completions endpoint, function calls, evidence grading, repair and failure handling. |
 | [Initial evaluation](docs/validation-v0.1.1.md) | 17 complete tasks and 3 isolated node scenarios passed across six groups, including Pi, LangChain, a TypeScript order agent and PydanticAI. [Run evidence](docs/verification-v0.1.1.json) |
 | [Expanded evaluation](docs/expanded-validation.md) | **59/68** business checks passed on the first run across eight groups. Six Chinese airline FAQ cases and three approval flows failed. After isolated changes, all **19/19** checks in those two groups passed. The other 49 retained their original results. |

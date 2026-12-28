@@ -1,0 +1,773 @@
+{
+  "source_sha256": "22e217ca849848e4d50c3ff257bea5ce691f226066fb0af3ca3c43bdae27631b",
+  "upstream": "8d005b0e5b9e4af0bc055886fa7f95fc86d1710e",
+  "model": "openrouter/openai/gpt-4.1-mini",
+  "agent": {
+    "steps": 108,
+    "tool_calls": 69,
+    "tokens": 849487,
+    "output_tokens": 4875,
+    "cost_usd": 0.112672
+  },
+  "simulator": {
+    "steps": 78,
+    "tool_calls": 33,
+    "tokens": 254462,
+    "output_tokens": 3059,
+    "cost_usd": 0.0386396
+  },
+  "total_cost_usd": 0.1513116,
+  "tasks": [
+    {
+      "task_id": "telecom-1",
+      "scenario": "airplane_mode_on|user_abroad_roaming_enabled_off",
+      "messages": 50,
+      "environment": {
+        "assert_mobile_data_status": true,
+        "assert_internet_speed": true
+      },
+      "expected_gb": [],
+      "actual_gb": [],
+      "turns": [
+        {
+          "input_tokens": 6284,
+          "output_tokens": 50,
+          "cost_usd": 0.0008272,
+          "tools": []
+        },
+        {
+          "input_tokens": 6361,
+          "output_tokens": 61,
+          "cost_usd": 0.0007604,
+          "tools": ["get_customer_by_phone", "get_customer_by_name"]
+        },
+        {
+          "input_tokens": 6627,
+          "output_tokens": 26,
+          "cost_usd": 0.000926,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 6718,
+          "output_tokens": 26,
+          "cost_usd": 0.0007704,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 6809,
+          "output_tokens": 26,
+          "cost_usd": 0.0007684,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 6900,
+          "output_tokens": 38,
+          "cost_usd": 0.000824,
+          "tools": []
+        },
+        {
+          "input_tokens": 6961,
+          "output_tokens": 19,
+          "cost_usd": 0.0007796,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7108,
+          "output_tokens": 80,
+          "cost_usd": 0.0008976,
+          "tools": []
+        },
+        {
+          "input_tokens": 7254,
+          "output_tokens": 19,
+          "cost_usd": 0.0010504,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7407,
+          "output_tokens": 20,
+          "cost_usd": 0.0008444,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 7637,
+          "output_tokens": 20,
+          "cost_usd": 0.000898,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 7867,
+          "output_tokens": 26,
+          "cost_usd": 0.0009228,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7958,
+          "output_tokens": 26,
+          "cost_usd": 0.0008824,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8130,
+          "output_tokens": 59,
+          "cost_usd": 0.00158,
+          "tools": []
+        },
+        {
+          "input_tokens": 8190,
+          "output_tokens": 74,
+          "cost_usd": 0.0009752,
+          "tools": []
+        },
+        {
+          "input_tokens": 8304,
+          "output_tokens": 23,
+          "cost_usd": 0.0012464,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 8537,
+          "output_tokens": 26,
+          "cost_usd": 0.0009988,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8628,
+          "output_tokens": 64,
+          "cost_usd": 0.0010192,
+          "tools": []
+        },
+        {
+          "input_tokens": 8737,
+          "output_tokens": 43,
+          "cost_usd": 0.0011444,
+          "tools": []
+        }
+      ],
+      "simulator": {
+        "steps": 12,
+        "tool_calls": 5,
+        "tokens": 34789,
+        "output_tokens": 425,
+        "cost_usd": 0.0055936
+      }
+    },
+    {
+      "task_id": "telecom-2",
+      "scenario": "airplane_mode_on|data_mode_off",
+      "messages": 57,
+      "environment": {
+        "assert_mobile_data_status": true,
+        "assert_internet_speed": true
+      },
+      "expected_gb": [],
+      "actual_gb": [],
+      "turns": [
+        {
+          "input_tokens": 6298,
+          "output_tokens": 45,
+          "cost_usd": 0.0025912,
+          "tools": []
+        },
+        {
+          "input_tokens": 6370,
+          "output_tokens": 61,
+          "cost_usd": 0.000764,
+          "tools": ["get_customer_by_phone", "get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 6836,
+          "output_tokens": 26,
+          "cost_usd": 0.0008944,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 6927,
+          "output_tokens": 26,
+          "cost_usd": 0.0007772,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7018,
+          "output_tokens": 26,
+          "cost_usd": 0.0008136,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7109,
+          "output_tokens": 90,
+          "cost_usd": 0.000914,
+          "tools": []
+        },
+        {
+          "input_tokens": 7226,
+          "output_tokens": 68,
+          "cost_usd": 0.0008872,
+          "tools": []
+        },
+        {
+          "input_tokens": 7404,
+          "output_tokens": 26,
+          "cost_usd": 0.0008144,
+          "tools": []
+        },
+        {
+          "input_tokens": 7440,
+          "output_tokens": 23,
+          "cost_usd": 0.000824,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 7673,
+          "output_tokens": 26,
+          "cost_usd": 0.0013444,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7764,
+          "output_tokens": 26,
+          "cost_usd": 0.0008816,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7855,
+          "output_tokens": 26,
+          "cost_usd": 0.0009948,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7946,
+          "output_tokens": 26,
+          "cost_usd": 0.0008776,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8037,
+          "output_tokens": 26,
+          "cost_usd": 0.000914,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8128,
+          "output_tokens": 26,
+          "cost_usd": 0.000912,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8219,
+          "output_tokens": 26,
+          "cost_usd": 0.00091,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8310,
+          "output_tokens": 26,
+          "cost_usd": 0.0009464,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8401,
+          "output_tokens": 26,
+          "cost_usd": 0.0009444,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8492,
+          "output_tokens": 26,
+          "cost_usd": 0.0009424,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8583,
+          "output_tokens": 26,
+          "cost_usd": 0.0009404,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8674,
+          "output_tokens": 26,
+          "cost_usd": 0.0035112,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 8765,
+          "output_tokens": 88,
+          "cost_usd": 0.0011124,
+          "tools": []
+        },
+        {
+          "input_tokens": 8907,
+          "output_tokens": 73,
+          "cost_usd": 0.0010684,
+          "tools": []
+        }
+      ],
+      "simulator": {
+        "steps": 11,
+        "tool_calls": 4,
+        "tokens": 31058,
+        "output_tokens": 404,
+        "cost_usd": 0.0052664
+      }
+    },
+    {
+      "task_id": "telecom-3",
+      "scenario": "data_mode_off|data_usage_exceeded",
+      "messages": 70,
+      "environment": {
+        "assert_mobile_data_status": true,
+        "assert_internet_speed": true,
+        "assert_data_refueling_amount": true
+      },
+      "expected_gb": [2],
+      "actual_gb": [2],
+      "turns": [
+        {
+          "input_tokens": 6300,
+          "output_tokens": 47,
+          "cost_usd": 0.000752,
+          "tools": []
+        },
+        {
+          "input_tokens": 6383,
+          "output_tokens": 42,
+          "cost_usd": 0.000854,
+          "tools": []
+        },
+        {
+          "input_tokens": 6457,
+          "output_tokens": 74,
+          "cost_usd": 0.0008196,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 6741,
+          "output_tokens": 68,
+          "cost_usd": 0.0028052,
+          "tools": []
+        },
+        {
+          "input_tokens": 6842,
+          "output_tokens": 19,
+          "cost_usd": 0.0008856,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 6989,
+          "output_tokens": 19,
+          "cost_usd": 0.0007908,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7142,
+          "output_tokens": 19,
+          "cost_usd": 0.0008136,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7220,
+          "output_tokens": 136,
+          "cost_usd": 0.0009936,
+          "tools": []
+        },
+        {
+          "input_tokens": 7393,
+          "output_tokens": 111,
+          "cost_usd": 0.000946,
+          "tools": ["refuel_data"]
+        },
+        {
+          "input_tokens": 7558,
+          "output_tokens": 64,
+          "cost_usd": 0.0008984,
+          "tools": []
+        },
+        {
+          "input_tokens": 7654,
+          "output_tokens": 23,
+          "cost_usd": 0.0008328,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 7887,
+          "output_tokens": 26,
+          "cost_usd": 0.0009308,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7978,
+          "output_tokens": 19,
+          "cost_usd": 0.0008792,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 8131,
+          "output_tokens": 20,
+          "cost_usd": 0.0009036,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 8361,
+          "output_tokens": 19,
+          "cost_usd": 0.0009556,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 8476,
+          "output_tokens": 23,
+          "cost_usd": 0.0009312,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 8709,
+          "output_tokens": 20,
+          "cost_usd": 0.0015188,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 8939,
+          "output_tokens": 23,
+          "cost_usd": 0.0011164,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 9172,
+          "output_tokens": 20,
+          "cost_usd": 0.0010512,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 9402,
+          "output_tokens": 23,
+          "cost_usd": 0.0010712,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 9635,
+          "output_tokens": 20,
+          "cost_usd": 0.0010828,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 9865,
+          "output_tokens": 23,
+          "cost_usd": 0.0011028,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 10098,
+          "output_tokens": 20,
+          "cost_usd": 0.0014984,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 10328,
+          "output_tokens": 23,
+          "cost_usd": 0.0024016,
+          "tools": ["get_customer_by_phone"]
+        },
+        {
+          "input_tokens": 10561,
+          "output_tokens": 20,
+          "cost_usd": 0.001338,
+          "tools": ["get_customer_by_id"]
+        },
+        {
+          "input_tokens": 10791,
+          "output_tokens": 110,
+          "cost_usd": 0.0013436,
+          "tools": []
+        },
+        {
+          "input_tokens": 10934,
+          "output_tokens": 55,
+          "cost_usd": 0.001236,
+          "tools": []
+        },
+        {
+          "input_tokens": 11044,
+          "output_tokens": 43,
+          "cost_usd": 0.0012224,
+          "tools": []
+        }
+      ],
+      "simulator": {
+        "steps": 15,
+        "tool_calls": 6,
+        "tokens": 45400,
+        "output_tokens": 497,
+        "cost_usd": 0.0075436
+      }
+    },
+    {
+      "task_id": "telecom-4",
+      "scenario": "data_usage_exceeded|user_abroad_roaming_enabled_off",
+      "messages": 45,
+      "environment": {
+        "assert_mobile_data_status": true,
+        "assert_internet_speed": true,
+        "assert_data_refueling_amount": true
+      },
+      "expected_gb": [2],
+      "actual_gb": [2],
+      "turns": [
+        {
+          "input_tokens": 6290,
+          "output_tokens": 47,
+          "cost_usd": 0.000748,
+          "tools": []
+        },
+        {
+          "input_tokens": 6382,
+          "output_tokens": 61,
+          "cost_usd": 0.0007688,
+          "tools": ["get_customer_by_phone", "get_customer_by_name"]
+        },
+        {
+          "input_tokens": 6648,
+          "output_tokens": 19,
+          "cost_usd": 0.000808,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 6795,
+          "output_tokens": 19,
+          "cost_usd": 0.00079,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 6873,
+          "output_tokens": 19,
+          "cost_usd": 0.0007828,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7026,
+          "output_tokens": 19,
+          "cost_usd": 0.0008056,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7104,
+          "output_tokens": 26,
+          "cost_usd": 0.0008096,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 7195,
+          "output_tokens": 144,
+          "cost_usd": 0.0009964,
+          "tools": []
+        },
+        {
+          "input_tokens": 7391,
+          "output_tokens": 110,
+          "cost_usd": 0.0009436,
+          "tools": ["refuel_data"]
+        },
+        {
+          "input_tokens": 7555,
+          "output_tokens": 59,
+          "cost_usd": 0.0008892,
+          "tools": []
+        },
+        {
+          "input_tokens": 7687,
+          "output_tokens": 67,
+          "cost_usd": 0.0009164,
+          "tools": []
+        },
+        {
+          "input_tokens": 7795,
+          "output_tokens": 19,
+          "cost_usd": 0.0008444,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7948,
+          "output_tokens": 184,
+          "cost_usd": 0.0011696,
+          "tools": []
+        },
+        {
+          "input_tokens": 8183,
+          "output_tokens": 102,
+          "cost_usd": 0.0010172,
+          "tools": ["enable_roaming"]
+        },
+        {
+          "input_tokens": 8299,
+          "output_tokens": 59,
+          "cost_usd": 0.0009564,
+          "tools": []
+        },
+        {
+          "input_tokens": 8419,
+          "output_tokens": 68,
+          "cost_usd": 0.0010188,
+          "tools": []
+        }
+      ],
+      "simulator": {
+        "steps": 13,
+        "tool_calls": 5,
+        "tokens": 41214,
+        "output_tokens": 520,
+        "cost_usd": 0.0057432
+      }
+    },
+    {
+      "task_id": "telecom-5",
+      "scenario": "data_saver_mode_on|data_usage_exceeded",
+      "messages": 71,
+      "environment": {
+        "assert_mobile_data_status": false,
+        "assert_internet_speed": false,
+        "assert_data_refueling_amount": false
+      },
+      "expected_gb": [2],
+      "actual_gb": [],
+      "turns": [
+        {
+          "input_tokens": 6291,
+          "output_tokens": 52,
+          "cost_usd": 0.0008332,
+          "tools": []
+        },
+        {
+          "input_tokens": 6384,
+          "output_tokens": 69,
+          "cost_usd": 0.0008976,
+          "tools": []
+        },
+        {
+          "input_tokens": 6509,
+          "output_tokens": 61,
+          "cost_usd": 0.0027012,
+          "tools": ["get_customer_by_phone", "get_customer_by_name"]
+        },
+        {
+          "input_tokens": 6775,
+          "output_tokens": 53,
+          "cost_usd": 0.0008748,
+          "tools": []
+        },
+        {
+          "input_tokens": 6863,
+          "output_tokens": 26,
+          "cost_usd": 0.0007516,
+          "tools": ["get_data_usage"]
+        },
+        {
+          "input_tokens": 6954,
+          "output_tokens": 19,
+          "cost_usd": 0.0007768,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7101,
+          "output_tokens": 86,
+          "cost_usd": 0.0009044,
+          "tools": []
+        },
+        {
+          "input_tokens": 7270,
+          "output_tokens": 52,
+          "cost_usd": 0.0008792,
+          "tools": []
+        },
+        {
+          "input_tokens": 7354,
+          "output_tokens": 52,
+          "cost_usd": 0.0008744,
+          "tools": []
+        },
+        {
+          "input_tokens": 7451,
+          "output_tokens": 107,
+          "cost_usd": 0.0013852,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7739,
+          "output_tokens": 60,
+          "cost_usd": 0.0008876,
+          "tools": []
+        },
+        {
+          "input_tokens": 7769,
+          "output_tokens": 72,
+          "cost_usd": 0.0013412,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 7956,
+          "output_tokens": 36,
+          "cost_usd": 0.000936,
+          "tools": []
+        },
+        {
+          "input_tokens": 8100,
+          "output_tokens": 44,
+          "cost_usd": 0.000968,
+          "tools": []
+        },
+        {
+          "input_tokens": 8248,
+          "output_tokens": 39,
+          "cost_usd": 0.000904,
+          "tools": []
+        },
+        {
+          "input_tokens": 8331,
+          "output_tokens": 20,
+          "cost_usd": 0.0009068,
+          "tools": []
+        },
+        {
+          "input_tokens": 8421,
+          "output_tokens": 22,
+          "cost_usd": 0.0009076,
+          "tools": []
+        },
+        {
+          "input_tokens": 8460,
+          "output_tokens": 70,
+          "cost_usd": 0.001,
+          "tools": ["get_details_by_id"]
+        },
+        {
+          "input_tokens": 8699,
+          "output_tokens": 27,
+          "cost_usd": 0.00095,
+          "tools": []
+        },
+        {
+          "input_tokens": 8738,
+          "output_tokens": 79,
+          "cost_usd": 0.0010488,
+          "tools": []
+        },
+        {
+          "input_tokens": 8870,
+          "output_tokens": 69,
+          "cost_usd": 0.0010472,
+          "tools": ["transfer_to_human_agents"]
+        },
+        {
+          "input_tokens": 8950,
+          "output_tokens": 19,
+          "cost_usd": 0.0009608,
+          "tools": []
+        }
+      ],
+      "simulator": {
+        "steps": 27,
+        "tool_calls": 13,
+        "tokens": 102001,
+        "output_tokens": 1213,
+        "cost_usd": 0.0144928
+      }
+    }
+  ]
+}

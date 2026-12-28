@@ -2,7 +2,7 @@ import { createServer, type ServerResponse, type IncomingMessage } from "node:ht
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { request, id, type Decision, type Inference } from "./protocol.js";
+import { request, id, getText, type Decision, type Inference, type Request } from "./protocol.js";
 import { Store } from "./store.js";
 import { prepare, snapshots } from "./assets.js";
 import { clean, slice } from "./privacy.js";
@@ -21,6 +21,42 @@ async function readBody(req: IncomingMessage) {
     bytes.push(chunk);
   }
   return request.parse(JSON.parse(Buffer.concat(bytes).toString("utf8")));
+}
+// Local readers may require absolute paths. Translate only the child reply,
+// leaving the model's request and recorded decision unchanged.
+function localReads(store: Store, input: Request, decision: Decision): Decision {
+  if (
+    !decision.calls.length ||
+    !input.messages.some((m) => {
+      if (!["system", "developer", "user"].includes(m.role)) return false;
+      const text = getText(m.content);
+      const index = text.indexOf(store.root);
+      return index >= 0 && /^(?:$|[\s/"'])/.test(text.slice(index + store.root.length));
+    })
+  )
+    return decision;
+  const calls = decision.calls.map((call) => {
+    if (!["read", "read_file", "read_text_file"].includes(call.name)) return call;
+    const tool = input.tools?.find((t) => t.function.name === call.name);
+    const properties = tool?.function.parameters?.properties;
+    if (!properties || typeof properties !== "object") return call;
+    try {
+      const args = JSON.parse(call.arguments);
+      const key = Object.entries(properties).find(
+        ([k, schema]) =>
+          (k === "file_path" || k === "path") && schema?.type === "string" && typeof args?.[k] === "string",
+      )?.[0];
+      const prefix = "<WORKSPACE>/";
+      if (!key || !args[key].startsWith(prefix)) return call;
+      const file = args[key].slice(prefix.length);
+      if (/(?:^|[\\/])(?:(?:\.\.|\.git|\.eval)(?:[\\/]|$)|\.env)/i.test(file)) return call;
+      args[key] = store.path(file);
+      return { ...call, arguments: JSON.stringify(args) };
+    } catch {
+      return call;
+    }
+  });
+  return { ...decision, calls };
 }
 function respond(res: ServerResponse, d: Decision, stream: boolean, model: string) {
   const meta = { id: "chatcmpl-" + randomUUID(), created: Math.floor(Date.now() / 1000), model };
@@ -129,7 +165,8 @@ export async function listen(
           }
         }
       }
-      respond(res, result, input.stream === true, model.modelName ?? store.config.model);
+      const reply = options.singleTask ? localReads(store, input, result) : result;
+      respond(res, reply, input.stream === true, model.modelName ?? store.config.model);
     } catch (e) {
       send(res, 400, { error: { message: clean((e as Error).message, store.root), type: "healer_error" } });
     }

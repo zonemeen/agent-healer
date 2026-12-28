@@ -217,6 +217,8 @@ pnpm exec healer trace last --json
 
 默认一个子进程对应一个任务。长驻服务可单独启动 `healer proxy`，用 `X-Healer-Trace-Id` 区分任务。将上一步返回的 `X-Healer-Span-Id` 作为下一步的 `X-Healer-Parent-Span-Id`，就能关联同一任务内的前后步骤。
 
+有些本机读取工具要求绝对路径。子进程的原始消息已包含工作区根目录时，代理只在返回给它的 `read`、`read_file`、`read_text_file` 调用中，将已声明的字符串参数 `path` 或 `file_path` 里的 `<WORKSPACE>/…` 还原成工作区路径。独立代理和写工具不做还原。宿主仍须校验文件权限。
+
 为每次 Agent 调用保留独立的父节点，重试就能按实例分别统计。有起止时间时，同一工具、同一参数的并发失败只算一次尝试。旧录制缺少结束时间时按录制顺序判断。路径检查需要 `{path: "report.txt"}` 或 Python 的 `path="report.txt"` 等具名字段，无法从单独的位置字符串推断字段名。
 
 ### 从 TypeScript 接入
@@ -375,6 +377,8 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 
 | 测试轮次 | 结果 |
 | --- | --- |
+| [双模型实测](docs/validation-paired.md) | 38 次现场试跑，修正零售判分后业务通过 **31/38**，决策与业务同时通过 **28/38**。另做 240 次航空工具对照，复核 5 条电信历史轨迹。[离线测试](test/paired.test.mjs) |
+| [v0.5.0 真实项目验证](docs/validation-v0.5.0.md) | 6 个项目中，指定决策通过 **27/27**，业务验收通过 **22/27**。[离线测试](test/validation.test.mjs)可复核审批拒绝后仍模拟删除、包版本被误判为邮箱等问题。 |
 | [后端测试](test/backend.test.mjs) | 在清空可执行文件搜索路径的环境中，验证离线录制、本地 Chat Completions 端点、函数调用、语义判分、修复和异常处理。 |
 | [首轮验收](docs/validation-v0.1.1.md) | 涵盖 Pi、LangChain、TypeScript 订单助手、PydanticAI 等 6 组，17 个完整任务和 3 个独立节点场景全部通过。[逐项证据](docs/verification-v0.1.1.json) |
 | [扩展实测](docs/expanded-validation.md) | 8 组场景首轮业务断言通过 **59/68**。6 个中文航空客服问题和 3 个审批流程失败。在隔离目录调整后重跑这两组，业务断言通过 **19/19**。其余 49 题保留首轮结果。 |

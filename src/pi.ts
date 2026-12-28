@@ -68,6 +68,7 @@ export default function extension(pi: Pi) {
         content: content.join(""),
         calls,
         tokens: message.usage?.totalTokens,
+        output_tokens: message.usage?.output,
         latency_ms: Date.now() - pending.started,
       };
     }

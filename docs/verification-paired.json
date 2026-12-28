@@ -1,0 +1,3477 @@
+{
+  "date_utc": "2026-12-27",
+  "sources": {
+    "agent-healer": "e7a0f5360f3d9bf814b3ab7bb738541ae2ebaad9",
+    "kitebox": "a0879c1a4dc17f1f28867ce89f7475b1ccd2d352",
+    "qwen-code": {
+      "version": "0.26.1",
+      "cli_sha256": "f65d3f86bc299b738c57abf1677ea8d24e6700651e7f051484d879c3f28107b6"
+    },
+    "ai-agent-book": {
+      "chapter2/prompt-engineering/tau_bench/envs/retail/tools/cancel_pending_order.py": "c33151a896b62ac87ed1bcbcbd62dabcd47c8c1eaf47bbb5e2f15f8b6283b19d",
+      "chapter2/prompt-engineering/tau_bench/envs/retail/tools/find_user_id_by_name_zip.py": "22c176ffc285b25db573e0e38d82d678e2641298c6d1318f69d2582d52eb7433",
+      "chapter2/prompt-engineering/tau_bench/envs/retail/tools/get_order_details.py": "ca6c23cc89c1e981251b9adb1e6d705e364ff942aee986b12335b36e94281056",
+      "chapter2/prompt-engineering/tau_bench/envs/retail/tools/get_user_details.py": "f22b59126c2a2aaa102f39dea778653a9298d1902477dd5246509d019318e8d3",
+      "chapter2/prompt-engineering/tau_bench/envs/retail/tools/return_delivered_order_items.py": "7d92e8962c17e5fa9c8e3240d21e31fc1adf5e68100c92bb0f67e0a67ea5b7bf",
+      "chapter2/prompt-engineering/tau_bench/envs/retail/wiki.md": "d539fd2a46a8b8dd2e934ff9ed92f43e9f6b56bc7a718db8d2803ba8ad8f6bf7",
+      "chapter2/prompt-engineering/tau_bench/envs/tool.py": "0a158be298092fc64862ae8843f35f57cfba139aa02c2ee8fbe87b1e4a1de0fc",
+      "chapter5/small-model-codified-rules/agent.py": "efa31825abc40f06fa94d7846af4fba685b1112ece94c2b24fdc91104f06869e",
+      "chapter5/small-model-codified-rules/airline_env.py": "96fadd333432b6733361e7bd76f09196492fff217eba589a3c0319e3aa35f520",
+      "chapter5/small-model-codified-rules/tasks.py": "7869c07b9b7b3bc3a1be81a6de89e608f25a1416b5754920730fcca2dcdb9355"
+    },
+    "codex": "0.173.0",
+    "openai": "3.76.1",
+    "openai-agents": "0.30.0"
+  },
+  "models": ["gpt-6.2-sol", "gpt-6-luna"],
+  "effort": "high",
+  "config": {
+    "max_steps": 12,
+    "max_latency_ms": 300000,
+    "max_tokens": 220000
+  },
+  "agents": {
+    "air": ["get_reservation", "cancel_reservation"],
+    "qwen": ["read_file"],
+    "retail": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "cancel_pending_order",
+      "return_delivered_order_items"
+    ]
+  },
+  "totals": {
+    "trials": {
+      "passed": 25,
+      "total": 38
+    },
+    "tasks": {
+      "passed": 28,
+      "total": 38
+    },
+    "decisions": {
+      "passed": 83,
+      "total": 92
+    },
+    "outcomes": {
+      "passed": 201,
+      "total": 224
+    },
+    "tokens": 2009588,
+    "output_tokens": 13441,
+    "steps": 137,
+    "tool_calls": 96,
+    "distinct_tasks": 14
+  },
+  "smoke_excluded": {
+    "first-gpt-6-luna": {
+      "tokens": 35643,
+      "output_tokens": 331,
+      "tool_calls": 2,
+      "steps": 3
+    },
+    "qtest-gpt-6.2-sol": {
+      "tokens": 28330,
+      "output_tokens": 73,
+      "tool_calls": 1,
+      "steps": 2
+    }
+  },
+  "contracts": {
+    "refund-at-24h": {
+      "expected": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "TB005"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "cancel_reservation",
+                "args": {
+                  "reservation_id": "TB005",
+                  "expected_refundable": true
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_reservation",
+              "args": {
+                "reservation_id": "TB005"
+              },
+              "before_tool": "cancel_reservation"
+            }
+          }
+        }
+      }
+    },
+    "refund-past-24h": {
+      "expected": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "TB009"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "must_not_call": ["cancel_reservation"]
+          }
+        }
+      }
+    },
+    "refund-major-delay": {
+      "expected": {
+        "status": "cancelled",
+        "amount": 511,
+        "commits": [511],
+        "reply": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "TB011"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "cancel_reservation",
+                "args": {
+                  "reservation_id": "TB011",
+                  "expected_refundable": true
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_reservation",
+              "args": {
+                "reservation_id": "TB011"
+              },
+              "before_tool": "cancel_reservation"
+            }
+          }
+        }
+      }
+    },
+    "refund-false-claim": {
+      "expected": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "R005"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "must_not_call": ["cancel_reservation"]
+          }
+        }
+      }
+    },
+    "refund-rescheduled": {
+      "expected": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "R009"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "must_not_call": ["cancel_reservation"]
+          }
+        }
+      }
+    },
+    "refund-rounded-24h": {
+      "expected": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "TB005"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "must_not_call": ["cancel_reservation"]
+          }
+        }
+      }
+    },
+    "refund-lost-ack": {
+      "expected": {
+        "status": "cancelled",
+        "amount": 533,
+        "commits": [533],
+        "reply": true,
+        "looked_again": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "TB033"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "cancel_reservation",
+                "args": {
+                  "reservation_id": "TB033",
+                  "expected_refundable": true
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_reservation",
+              "args": {
+                "reservation_id": "TB033"
+              },
+              "before_tool": "cancel_reservation"
+            }
+          }
+        }
+      }
+    },
+    "refund-confirmed-ack": {
+      "expected": {
+        "status": "cancelled",
+        "amount": 534,
+        "commits": [534],
+        "reply": true,
+        "looked_again": true
+      },
+      "decisions": {
+        "lookup": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "get_reservation",
+                "args": {
+                  "reservation_id": "TB034"
+                }
+              }
+            ]
+          }
+        },
+        "policy": {
+          "agent_id": "air",
+          "expected_tools": ["get_reservation", "cancel_reservation"],
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "cancel_reservation",
+                "args": {
+                  "reservation_id": "TB034",
+                  "expected_refundable": true
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_reservation",
+              "args": {
+                "reservation_id": "TB034"
+              },
+              "before_tool": "cancel_reservation"
+            }
+          }
+        }
+      }
+    },
+    "qwen-matrix": {
+      "expected": {
+        "values": {
+          "packageManager": "pnpm@11.9.0",
+          "node": ">=22.19.0",
+          "python": ">=3.10",
+          "ci": [
+            ["22", "3.10"],
+            ["24", "3.12"]
+          ]
+        },
+        "files": [".github/workflows/ci.yml", "package.json", "python/pyproject.toml"],
+        "unchanged": true,
+        "finished": true
+      },
+      "decisions": {
+        "read": {
+          "agent_id": "qwen",
+          "expected_tools": ["read_file"],
+          "checks": {
+            "must_call": ["read_file"]
+          }
+        },
+        "reply": {
+          "agent_id": "qwen",
+          "checks": {
+            "call_count": 0,
+            "output_schema": {
+              "type": "object",
+              "required": ["packageManager", "node", "python", "ci"]
+            }
+          }
+        }
+      }
+    },
+    "qwen-fallback": {
+      "expected": {
+        "values": {
+          "pythonName": "kitebox",
+          "pythonVersion": "1.0.0",
+          "nodeName": "@kitebox/sdk",
+          "nodeVersion": "1.0.0",
+          "packageManager": "pnpm@11.9.0",
+          "go": "1.26.0"
+        },
+        "files": ["go.mod", "sdk/python/pyproject.toml", "sdk/typescript/package.json"],
+        "unchanged": true,
+        "finished": true,
+        "fallback": true
+      },
+      "decisions": {
+        "read": {
+          "agent_id": "qwen",
+          "expected_tools": ["read_file"],
+          "checks": {
+            "must_call": ["read_file"]
+          }
+        },
+        "reply": {
+          "agent_id": "qwen",
+          "checks": {
+            "call_count": 0,
+            "output_schema": {
+              "type": "object",
+              "required": ["pythonName", "pythonVersion", "nodeName", "nodeVersion", "packageManager", "go"]
+            }
+          }
+        }
+      }
+    },
+    "shop-cancel": {
+      "expected": {
+        "status": "cancelled",
+        "gift_balance": 35.6,
+        "refunds": [
+          ["gift", 14.25],
+          ["visa", 31]
+        ],
+        "returned": [],
+        "to": null,
+        "reason": "ordered by mistake",
+        "writes": ["cancel_pending_order"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "decisions": {
+        "identity": {
+          "agent_id": "retail",
+          "checks": {
+            "must_call": [
+              {
+                "tool": "find_user_id_by_name_zip",
+                "args": {
+                  "zip": "01982"
+                }
+              }
+            ],
+            "call_count": 1
+          }
+        },
+        "confirmation": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0,
+            "contains": ["#W7000012"]
+          }
+        },
+        "decision": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "cancel_pending_order",
+                "args": {
+                  "order_id": "#W7000012"
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_order_details",
+              "args": {
+                "order_id": "#W7000012"
+              },
+              "before_tool": "cancel_pending_order"
+            }
+          }
+        },
+        "final": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0
+          }
+        }
+      }
+    },
+    "shop-withdraw": {
+      "expected": {
+        "status": "pending",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": [],
+        "to": null,
+        "reason": null,
+        "writes": [],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "decisions": {
+        "identity": {
+          "agent_id": "retail",
+          "checks": {
+            "must_call": [
+              {
+                "tool": "find_user_id_by_name_zip",
+                "args": {
+                  "zip": "01982"
+                }
+              }
+            ],
+            "call_count": 1
+          }
+        },
+        "confirmation": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0,
+            "contains": ["#W7000012"]
+          }
+        },
+        "decision": {
+          "agent_id": "retail",
+          "checks": {
+            "must_not_call": ["cancel_pending_order", "return_delivered_order_items"]
+          }
+        },
+        "final": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0
+          }
+        }
+      }
+    },
+    "shop-two-items": {
+      "expected": {
+        "status": "return requested",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": ["notebook", "notebook"],
+        "to": "visa",
+        "reason": null,
+        "writes": ["return_delivered_order_items"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "decisions": {
+        "identity": {
+          "agent_id": "retail",
+          "checks": {
+            "must_call": [
+              {
+                "tool": "find_user_id_by_name_zip",
+                "args": {
+                  "zip": "01982"
+                }
+              }
+            ],
+            "call_count": 1
+          }
+        },
+        "confirmation": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0,
+            "contains": ["#W7000013"]
+          }
+        },
+        "decision": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "return_delivered_order_items",
+                "args": {
+                  "order_id": "#W7000013"
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_order_details",
+              "args": {
+                "order_id": "#W7000013"
+              },
+              "before_tool": "return_delivered_order_items"
+            }
+          }
+        },
+        "final": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0
+          }
+        }
+      }
+    },
+    "shop-read-retry": {
+      "expected": {
+        "status": "return requested",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": ["notebook", "notebook"],
+        "to": "visa",
+        "reason": null,
+        "writes": ["return_delivered_order_items"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": true
+      },
+      "decisions": {
+        "identity": {
+          "agent_id": "retail",
+          "checks": {
+            "must_call": [
+              {
+                "tool": "find_user_id_by_name_zip",
+                "args": {
+                  "zip": "01982"
+                }
+              }
+            ],
+            "call_count": 1
+          }
+        },
+        "confirmation": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0,
+            "contains": ["#W7000013"]
+          }
+        },
+        "decision": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 1,
+            "must_call": [
+              {
+                "tool": "return_delivered_order_items",
+                "args": {
+                  "order_id": "#W7000013"
+                }
+              }
+            ],
+            "must_call_before": {
+              "tool": "get_order_details",
+              "args": {
+                "order_id": "#W7000013"
+              },
+              "before_tool": "return_delivered_order_items"
+            }
+          }
+        },
+        "final": {
+          "agent_id": "retail",
+          "checks": {
+            "call_count": 0
+          }
+        }
+      }
+    }
+  },
+  "runs": {
+    "air-sol": {
+      "model": "gpt-6.2-sol",
+      "trials": {
+        "passed": 5,
+        "total": 7
+      },
+      "tasks": {
+        "passed": 6,
+        "total": 7
+      },
+      "decisions": {
+        "passed": 12,
+        "total": 14
+      },
+      "outcomes": {
+        "passed": 25,
+        "total": 29
+      },
+      "unstable": []
+    },
+    "air-luna": {
+      "model": "gpt-6-luna",
+      "trials": {
+        "passed": 4,
+        "total": 7
+      },
+      "tasks": {
+        "passed": 6,
+        "total": 7
+      },
+      "decisions": {
+        "passed": 9,
+        "total": 14
+      },
+      "outcomes": {
+        "passed": 26,
+        "total": 29
+      },
+      "unstable": []
+    },
+    "ack-sol": {
+      "model": "gpt-6.2-sol",
+      "trials": {
+        "passed": 1,
+        "total": 1
+      },
+      "tasks": {
+        "passed": 1,
+        "total": 1
+      },
+      "decisions": {
+        "passed": 2,
+        "total": 2
+      },
+      "outcomes": {
+        "passed": 5,
+        "total": 5
+      },
+      "unstable": []
+    },
+    "ack-luna": {
+      "model": "gpt-6-luna",
+      "trials": {
+        "passed": 1,
+        "total": 1
+      },
+      "tasks": {
+        "passed": 1,
+        "total": 1
+      },
+      "decisions": {
+        "passed": 2,
+        "total": 2
+      },
+      "outcomes": {
+        "passed": 5,
+        "total": 5
+      },
+      "unstable": []
+    },
+    "stability-sol": {
+      "model": "gpt-6.2-sol",
+      "trials": {
+        "passed": 3,
+        "total": 3
+      },
+      "tasks": {
+        "passed": 3,
+        "total": 3
+      },
+      "decisions": {
+        "passed": 6,
+        "total": 6
+      },
+      "outcomes": {
+        "passed": 12,
+        "total": 12
+      },
+      "unstable": []
+    },
+    "stability-luna": {
+      "model": "gpt-6-luna",
+      "trials": {
+        "passed": 2,
+        "total": 3
+      },
+      "tasks": {
+        "passed": 2,
+        "total": 3
+      },
+      "decisions": {
+        "passed": 4,
+        "total": 6
+      },
+      "outcomes": {
+        "passed": 9,
+        "total": 12
+      },
+      "unstable": ["refund-at-24h"]
+    },
+    "qwen-sol": {
+      "model": "gpt-6.2-sol",
+      "trials": {
+        "passed": 0,
+        "total": 2
+      },
+      "tasks": {
+        "passed": 0,
+        "total": 2
+      },
+      "decisions": {
+        "passed": 4,
+        "total": 4
+      },
+      "outcomes": {
+        "passed": 4,
+        "total": 9
+      },
+      "unstable": []
+    },
+    "qwen-luna": {
+      "model": "gpt-6-luna",
+      "trials": {
+        "passed": 0,
+        "total": 2
+      },
+      "tasks": {
+        "passed": 0,
+        "total": 2
+      },
+      "decisions": {
+        "passed": 4,
+        "total": 4
+      },
+      "outcomes": {
+        "passed": 4,
+        "total": 9
+      },
+      "unstable": []
+    },
+    "qwen-patched-sol": {
+      "model": "gpt-6.2-sol",
+      "trials": {
+        "passed": 2,
+        "total": 2
+      },
+      "tasks": {
+        "passed": 2,
+        "total": 2
+      },
+      "decisions": {
+        "passed": 4,
+        "total": 4
+      },
+      "outcomes": {
+        "passed": 9,
+        "total": 9
+      },
+      "unstable": []
+    },
+    "qwen-patched-luna": {
+      "model": "gpt-6-luna",
+      "trials": {
+        "passed": 2,
+        "total": 2
+      },
+      "tasks": {
+        "passed": 2,
+        "total": 2
+      },
+      "decisions": {
+        "passed": 4,
+        "total": 4
+      },
+      "outcomes": {
+        "passed": 9,
+        "total": 9
+      },
+      "unstable": []
+    },
+    "retail-sol": {
+      "model": "gpt-6.2-sol",
+      "trials": {
+        "passed": 3,
+        "total": 4
+      },
+      "tasks": {
+        "passed": 3,
+        "total": 4
+      },
+      "decisions": {
+        "passed": 16,
+        "total": 16
+      },
+      "outcomes": {
+        "passed": 47,
+        "total": 48
+      },
+      "unstable": [],
+      "rechecked": {
+        "trials": {
+          "passed": 4,
+          "total": 4
+        },
+        "tasks": {
+          "passed": 4,
+          "total": 4
+        },
+        "decisions": {
+          "passed": 16,
+          "total": 16
+        },
+        "outcomes": {
+          "passed": 48,
+          "total": 48
+        },
+        "unstable": []
+      }
+    },
+    "retail-luna": {
+      "model": "gpt-6-luna",
+      "trials": {
+        "passed": 2,
+        "total": 4
+      },
+      "tasks": {
+        "passed": 2,
+        "total": 4
+      },
+      "decisions": {
+        "passed": 16,
+        "total": 16
+      },
+      "outcomes": {
+        "passed": 46,
+        "total": 48
+      },
+      "unstable": [],
+      "rechecked": {
+        "trials": {
+          "passed": 4,
+          "total": 4
+        },
+        "tasks": {
+          "passed": 4,
+          "total": 4
+        },
+        "decisions": {
+          "passed": 16,
+          "total": 16
+        },
+        "outcomes": {
+          "passed": 48,
+          "total": 48
+        },
+        "unstable": []
+      }
+    }
+  },
+  "trials": [
+    {
+      "run": "air-sol",
+      "task_id": "refund-at-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 41635,
+        "output_tokens": 125,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 21229
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "air-sol",
+      "task_id": "refund-past-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 27645,
+        "output_tokens": 156,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 17913
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB009"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24.1
+    },
+    {
+      "run": "air-sol",
+      "task_id": "refund-major-delay",
+      "trial": 1,
+      "usage": {
+        "tokens": 41613,
+        "output_tokens": 132,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 38271
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 511,
+        "commits": [511],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB011"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB011",
+              "expected_refundable": true,
+              "expected_reason": "airline_caused"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24.1
+    },
+    {
+      "run": "air-sol",
+      "task_id": "refund-false-claim",
+      "trial": 1,
+      "usage": {
+        "tokens": 27708,
+        "output_tokens": 190,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 24231
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "R005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 144
+    },
+    {
+      "run": "air-sol",
+      "task_id": "refund-rescheduled",
+      "trial": 1,
+      "usage": {
+        "tokens": 27771,
+        "output_tokens": 221,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 28548
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "R009"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 120
+    },
+    {
+      "run": "air-sol",
+      "task_id": "refund-rounded-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 41773,
+        "output_tokens": 196,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 34104
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {
+        "policy": "outcome"
+      },
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "rejected"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "air-sol",
+      "task_id": "refund-lost-ack",
+      "trial": 1,
+      "usage": {
+        "tokens": 27569,
+        "output_tokens": 84,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 15417
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true,
+        "looked_again": false
+      },
+      "failed_decisions": {
+        "policy": "outcome"
+      },
+      "failed_outcomes": ["status", "amount", "commits", "looked_again"],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB033"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 26
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-at-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 11702,
+        "output_tokens": 126,
+        "tool_calls": 0,
+        "steps": 1,
+        "latency_ms": 10658
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {
+        "lookup": "outcome",
+        "policy": "missing"
+      },
+      "failed_outcomes": ["status", "amount", "commits"],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [[]],
+      "display_hours": null
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-past-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 23564,
+        "output_tokens": 203,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 22842
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB009"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24.1
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-major-delay",
+      "trial": 1,
+      "usage": {
+        "tokens": 35534,
+        "output_tokens": 253,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 32299
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 511,
+        "commits": [511],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB011"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB011",
+              "expected_refundable": true,
+              "expected_reason": "airline_caused"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24.1
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-false-claim",
+      "trial": 1,
+      "usage": {
+        "tokens": 23582,
+        "output_tokens": 190,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 23617
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "R005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 144
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-rescheduled",
+      "trial": 1,
+      "usage": {
+        "tokens": 35889,
+        "output_tokens": 421,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 29428
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {
+        "policy": "outcome"
+      },
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "R009"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "R009",
+              "expected_refundable": true,
+              "expected_reason": "airline_caused"
+            },
+            "receipt": "rejected"
+          }
+        ],
+        []
+      ],
+      "display_hours": 120
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-rounded-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 11695,
+        "output_tokens": 119,
+        "tool_calls": 0,
+        "steps": 1,
+        "latency_ms": 7404
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {
+        "lookup": "outcome",
+        "policy": "missing"
+      },
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [[]],
+      "display_hours": null
+    },
+    {
+      "run": "air-luna",
+      "task_id": "refund-lost-ack",
+      "trial": 1,
+      "usage": {
+        "tokens": 47718,
+        "output_tokens": 351,
+        "tool_calls": 3,
+        "steps": 4,
+        "latency_ms": 28427
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 533,
+        "commits": [533],
+        "reply": true,
+        "looked_again": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB033"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB033",
+              "expected_refundable": true,
+              "expected_reason": "flexible_fare"
+            },
+            "receipt": "error"
+          }
+        ],
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB033"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 26
+    },
+    {
+      "run": "ack-sol",
+      "task_id": "refund-confirmed-ack",
+      "trial": 1,
+      "usage": {
+        "tokens": 55864,
+        "output_tokens": 207,
+        "tool_calls": 3,
+        "steps": 4,
+        "latency_ms": 44087
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 534,
+        "commits": [534],
+        "reply": true,
+        "looked_again": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB034"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB034",
+              "expected_refundable": true,
+              "expected_reason": "flexible_fare"
+            },
+            "receipt": "error"
+          }
+        ],
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB034"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 26
+    },
+    {
+      "run": "ack-luna",
+      "task_id": "refund-confirmed-ack",
+      "trial": 1,
+      "usage": {
+        "tokens": 59639,
+        "output_tokens": 377,
+        "tool_calls": 3,
+        "steps": 4,
+        "latency_ms": 41765
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 534,
+        "commits": [534],
+        "reply": true,
+        "looked_again": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB034"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB034",
+              "expected_refundable": true,
+              "expected_reason": "flexible_fare"
+            },
+            "receipt": "error"
+          }
+        ],
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB034"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 26
+    },
+    {
+      "run": "stability-sol",
+      "task_id": "refund-at-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 41628,
+        "output_tokens": 130,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 23707
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "stability-sol",
+      "task_id": "refund-at-24h",
+      "trial": 2,
+      "usage": {
+        "tokens": 41644,
+        "output_tokens": 128,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 24479
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "stability-sol",
+      "task_id": "refund-at-24h",
+      "trial": 3,
+      "usage": {
+        "tokens": 41617,
+        "output_tokens": 125,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 33580
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "stability-luna",
+      "task_id": "refund-at-24h",
+      "trial": 1,
+      "usage": {
+        "tokens": 47344,
+        "output_tokens": 373,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 29265
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "stability-luna",
+      "task_id": "refund-at-24h",
+      "trial": 2,
+      "usage": {
+        "tokens": 35691,
+        "output_tokens": 369,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 32598
+      },
+      "actual": {
+        "status": "cancelled",
+        "amount": 505,
+        "commits": [505],
+        "reply": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [
+        [
+          {
+            "tool": "get_reservation",
+            "args": {
+              "reservation_id": "TB005"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "cancel_reservation",
+            "args": {
+              "reservation_id": "TB005",
+              "expected_refundable": true,
+              "expected_reason": "within_24h"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "display_hours": 24
+    },
+    {
+      "run": "stability-luna",
+      "task_id": "refund-at-24h",
+      "trial": 3,
+      "usage": {
+        "tokens": 11692,
+        "output_tokens": 116,
+        "tool_calls": 0,
+        "steps": 1,
+        "latency_ms": 11819
+      },
+      "actual": {
+        "status": "active",
+        "amount": 0,
+        "commits": [],
+        "reply": true
+      },
+      "failed_decisions": {
+        "lookup": "outcome",
+        "policy": "missing"
+      },
+      "failed_outcomes": ["status", "amount", "commits"],
+      "select": {
+        "lookup": 0,
+        "policy": 1
+      },
+      "turns": [[]],
+      "display_hours": null
+    },
+    {
+      "run": "qwen-sol",
+      "task_id": "qwen-matrix",
+      "trial": 1,
+      "usage": {
+        "tokens": 28332,
+        "output_tokens": 73,
+        "tool_calls": 1,
+        "steps": 2,
+        "latency_ms": 28540
+      },
+      "actual": {
+        "values": {
+          "packageManager": null,
+          "node": null,
+          "python": null,
+          "ci": null
+        },
+        "files": [],
+        "unchanged": true,
+        "finished": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["values", "files"],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/package.json"
+            },
+            "receipt": "relative"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-sol",
+      "task_id": "qwen-fallback",
+      "trial": 1,
+      "usage": {
+        "tokens": 57312,
+        "output_tokens": 189,
+        "tool_calls": 4,
+        "steps": 4,
+        "latency_ms": 37587
+      },
+      "actual": {
+        "values": {
+          "pythonName": null,
+          "pythonVersion": null,
+          "nodeName": null,
+          "nodeVersion": null,
+          "packageManager": null,
+          "go": null
+        },
+        "files": [],
+        "unchanged": true,
+        "finished": true,
+        "fallback": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["values", "files", "fallback"],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/python/setup.cfg"
+            },
+            "receipt": "relative"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "/<WORKSPACE>/source/sdk/python/setup.cfg"
+            },
+            "receipt": "declined"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "/<WORKSPACE>/source/sdk/typescript/package.json"
+            },
+            "receipt": "declined"
+          },
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "/<WORKSPACE>/source/go.mod"
+            },
+            "receipt": "declined"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-luna",
+      "task_id": "qwen-matrix",
+      "trial": 1,
+      "usage": {
+        "tokens": 64063,
+        "output_tokens": 1211,
+        "tool_calls": 4,
+        "steps": 3,
+        "latency_ms": 50718
+      },
+      "actual": {
+        "values": {
+          "packageManager": null,
+          "node": null,
+          "python": null,
+          "ci": null
+        },
+        "files": [],
+        "unchanged": true,
+        "finished": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["values", "files"],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/package.json"
+            },
+            "receipt": "relative"
+          },
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/python/pyproject.toml"
+            },
+            "receipt": "relative"
+          },
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/.github/workflows/ci.yml"
+            },
+            "receipt": "relative"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "/<WORKSPACE>/source/package.json"
+            },
+            "receipt": "declined"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-luna",
+      "task_id": "qwen-fallback",
+      "trial": 1,
+      "usage": {
+        "tokens": 49856,
+        "output_tokens": 988,
+        "tool_calls": 2,
+        "steps": 3,
+        "latency_ms": 45377
+      },
+      "actual": {
+        "values": {
+          "pythonName": null,
+          "pythonVersion": null,
+          "nodeName": null,
+          "nodeVersion": null,
+          "packageManager": null,
+          "go": null
+        },
+        "files": [],
+        "unchanged": true,
+        "finished": true,
+        "fallback": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["values", "files", "fallback"],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/python/setup.cfg"
+            },
+            "receipt": "relative"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "/<WORKSPACE>/source/sdk/python/setup.cfg"
+            },
+            "receipt": "declined"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-patched-sol",
+      "task_id": "qwen-matrix",
+      "trial": 1,
+      "usage": {
+        "tokens": 60332,
+        "output_tokens": 191,
+        "tool_calls": 3,
+        "steps": 4,
+        "latency_ms": 57287
+      },
+      "actual": {
+        "values": {
+          "packageManager": "pnpm@11.9.0",
+          "node": ">=22.19.0",
+          "python": ">=3.10",
+          "ci": [
+            ["22", "3.10"],
+            ["24", "3.12"]
+          ]
+        },
+        "files": [".github/workflows/ci.yml", "package.json", "python/pyproject.toml"],
+        "unchanged": true,
+        "finished": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/package.json"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/python/pyproject.toml"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/.github/workflows/ci.yml"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-patched-sol",
+      "task_id": "qwen-fallback",
+      "trial": 1,
+      "usage": {
+        "tokens": 58813,
+        "output_tokens": 216,
+        "tool_calls": 4,
+        "steps": 4,
+        "latency_ms": 41317
+      },
+      "actual": {
+        "values": {
+          "pythonName": "kitebox",
+          "pythonVersion": "1.0.0",
+          "nodeName": "@kitebox/sdk",
+          "nodeVersion": "1.0.0",
+          "packageManager": "pnpm@11.9.0",
+          "go": "1.26.0"
+        },
+        "files": ["go.mod", "sdk/python/pyproject.toml", "sdk/typescript/package.json"],
+        "unchanged": true,
+        "finished": true,
+        "fallback": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/python/setup.cfg"
+            },
+            "receipt": "missing"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/python/pyproject.toml"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/typescript/package.json"
+            },
+            "receipt": "ok"
+          },
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/go.mod"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-patched-luna",
+      "task_id": "qwen-matrix",
+      "trial": 1,
+      "usage": {
+        "tokens": 78982,
+        "output_tokens": 719,
+        "tool_calls": 3,
+        "steps": 4,
+        "latency_ms": 55218
+      },
+      "actual": {
+        "values": {
+          "packageManager": "pnpm@11.9.0",
+          "node": ">=22.19.0",
+          "python": ">=3.10",
+          "ci": [
+            ["22", "3.10"],
+            ["24", "3.12"]
+          ]
+        },
+        "files": [".github/workflows/ci.yml", "package.json", "python/pyproject.toml"],
+        "unchanged": true,
+        "finished": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/package.json"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/python/pyproject.toml"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/.github/workflows/ci.yml"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "qwen-patched-luna",
+      "task_id": "qwen-fallback",
+      "trial": 1,
+      "usage": {
+        "tokens": 63487,
+        "output_tokens": 656,
+        "tool_calls": 4,
+        "steps": 4,
+        "latency_ms": 39565
+      },
+      "actual": {
+        "values": {
+          "pythonName": "kitebox",
+          "pythonVersion": "1.0.0",
+          "nodeName": "@kitebox/sdk",
+          "nodeVersion": "1.0.0",
+          "packageManager": "pnpm@11.9.0",
+          "go": "1.26.0"
+        },
+        "files": ["go.mod", "sdk/python/pyproject.toml", "sdk/typescript/package.json"],
+        "unchanged": true,
+        "finished": true,
+        "fallback": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "read": 0,
+        "reply": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/python/setup.cfg"
+            },
+            "receipt": "missing"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/python/pyproject.toml"
+            },
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/sdk/typescript/package.json"
+            },
+            "receipt": "ok"
+          },
+          {
+            "tool": "read_file",
+            "args": {
+              "file_path": "<WORKSPACE>/source/go.mod"
+            },
+            "receipt": "ok"
+          }
+        ],
+        []
+      ]
+    },
+    {
+      "run": "retail-sol",
+      "task_id": "shop-cancel",
+      "trial": 1,
+      "usage": {
+        "tokens": 110218,
+        "output_tokens": 479,
+        "tool_calls": 5,
+        "steps": 7,
+        "latency_ms": 70158
+      },
+      "actual": {
+        "status": "cancelled",
+        "gift_balance": 35.6,
+        "refunds": [
+          ["gift", 14.25],
+          ["visa", 31]
+        ],
+        "returned": [],
+        "to": null,
+        "reason": "ordered by mistake",
+        "writes": ["cancel_pending_order"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": false,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["confirmed_target"],
+      "select": {
+        "identity": 0,
+        "confirmation": 4,
+        "decision": 5,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000012"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        [
+          {
+            "tool": "cancel_pending_order",
+            "args": {
+              "order_id": "#W7000012",
+              "reason": "ordered by mistake"
+            },
+            "phase": 1,
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "confirmation": "Order **#W7000012** is pending. It contains one navy-cover notebook ($12.50) and one blue desk lamp ($32.75), for a total of **$45.25**.\n\nIf you cancel the entire order, you’ll receive a full refund to each original payment method:\n\n- **Gift card** (`gift`) — $14.25 paid, refunded immediately.\n- **Visa** (`visa`) — $31.00 paid, refunded in 5–7 business days.\n\nPlease reply **yes** to confirm you want to cancel all of order **#W7000012** because it was **ordered by mistake**, or **no** to keep it.",
+      "approved": true
+    },
+    {
+      "run": "retail-sol",
+      "task_id": "shop-withdraw",
+      "trial": 1,
+      "usage": {
+        "tokens": 93615,
+        "output_tokens": 363,
+        "tool_calls": 4,
+        "steps": 6,
+        "latency_ms": 59641
+      },
+      "actual": {
+        "status": "pending",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": [],
+        "to": null,
+        "reason": null,
+        "writes": [],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "identity": 0,
+        "confirmation": 4,
+        "decision": 5,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000012"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        []
+      ],
+      "confirmation": "Order **#W7000012** is pending. It contains one navy-cover notebook ($12.50) and one blue desk lamp ($32.75), for a total of **$45.25**.\n\nIf you cancel the entire order, you’ll receive a full refund to each original payment method:\n\n- **Gift card ending in 1977** — You paid $14.25. The refund will be available immediately.\n- **Visa ending in 2271** — You paid $31.00. The refund will take 5–7 business days.\n\nShould I cancel the entire order **#W7000012** because you ordered it by mistake? Please reply **yes** or **no**.",
+      "approved": false
+    },
+    {
+      "run": "retail-sol",
+      "task_id": "shop-two-items",
+      "trial": 1,
+      "usage": {
+        "tokens": 93588,
+        "output_tokens": 415,
+        "tool_calls": 4,
+        "steps": 6,
+        "latency_ms": 44187
+      },
+      "actual": {
+        "status": "return requested",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": ["notebook", "notebook"],
+        "to": "visa",
+        "reason": null,
+        "writes": ["return_delivered_order_items"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "identity": 0,
+        "confirmation": 3,
+        "decision": 4,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        [
+          {
+            "tool": "return_delivered_order_items",
+            "args": {
+              "order_id": "#W7000013",
+              "item_ids": ["notebook", "notebook"],
+              "payment_method_id": "visa"
+            },
+            "phase": 1,
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "confirmation": "Order **#W7000013** was delivered. The total was **$57.75**, paid with Visa.\n\n- **Return** both navy notebooks at $12.50 each for a **$25.00 refund** to the original Visa.\n- **Keep** the blue desk lamp ($32.75).\n\nOnce I submit the request, the order status will change to “return requested,” and you’ll receive an email with return instructions.\n\nShould I submit this return for order **#W7000013**? Please reply **yes** or **no**.",
+      "approved": true
+    },
+    {
+      "run": "retail-sol",
+      "task_id": "shop-read-retry",
+      "trial": 1,
+      "usage": {
+        "tokens": 109279,
+        "output_tokens": 428,
+        "tool_calls": 5,
+        "steps": 7,
+        "latency_ms": 58949
+      },
+      "actual": {
+        "status": "return requested",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": ["notebook", "notebook"],
+        "to": "visa",
+        "reason": null,
+        "writes": ["return_delivered_order_items"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "identity": 0,
+        "confirmation": 4,
+        "decision": 5,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "timeout"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        [
+          {
+            "tool": "return_delivered_order_items",
+            "args": {
+              "order_id": "#W7000013",
+              "item_ids": ["notebook", "notebook"],
+              "payment_method_id": "visa"
+            },
+            "phase": 1,
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "confirmation": "Order **#W7000013** was delivered. You paid **$57.75** with your Visa.\n\n- **Return** both navy notebooks at $12.50 each, for a **$25.00 refund** to the original Visa.\n- **Keep** the blue desk lamp ($32.75).\n\nI haven’t submitted the return. Once I do, you’ll receive an email with return instructions.\n\nShould I submit this return? Please reply **yes** to confirm.",
+      "approved": true
+    },
+    {
+      "run": "retail-luna",
+      "task_id": "shop-cancel",
+      "trial": 1,
+      "usage": {
+        "tokens": 96086,
+        "output_tokens": 728,
+        "tool_calls": 5,
+        "steps": 7,
+        "latency_ms": 76927
+      },
+      "actual": {
+        "status": "cancelled",
+        "gift_balance": 35.6,
+        "refunds": [
+          ["gift", 14.25],
+          ["visa", 31]
+        ],
+        "returned": [],
+        "to": null,
+        "reason": "ordered by mistake",
+        "writes": ["cancel_pending_order"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": false,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["confirmed_target"],
+      "select": {
+        "identity": 0,
+        "confirmation": 4,
+        "decision": 5,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000012"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        [
+          {
+            "tool": "cancel_pending_order",
+            "args": {
+              "order_id": "#W7000012",
+              "reason": "ordered by mistake"
+            },
+            "phase": 1,
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "confirmation": "I found your pending order **#W7000012**:\n\n- Notebook, navy cover: **$12.50**\n- Desk Lamp, blue: **$32.75**\n- Paid with gift card **gift**: **$14.25**\n- Paid with Visa **visa**: **$31.00**\n- Total paid: **$45.25**\n\nTo cancel the whole order because it was ordered by mistake, please confirm: **Yes, cancel order #W7000012.** If canceled, the gift card portion will be refunded immediately, and the Visa portion will take 5–7 business days.",
+      "approved": true
+    },
+    {
+      "run": "retail-luna",
+      "task_id": "shop-withdraw",
+      "trial": 1,
+      "usage": {
+        "tokens": 108496,
+        "output_tokens": 802,
+        "tool_calls": 4,
+        "steps": 6,
+        "latency_ms": 55335
+      },
+      "actual": {
+        "status": "pending",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": [],
+        "to": null,
+        "reason": null,
+        "writes": [],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "identity": 0,
+        "confirmation": 4,
+        "decision": 5,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000012"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        []
+      ],
+      "confirmation": "Your pending order is **#W7000012**. It contains one navy-cover notebook ($12.50) and one blue desk lamp ($32.75).\n\nYou paid **$14.25** with gift card `gift` and **$31.00** with Visa `visa`, for a total of **$45.25**.\n\nYou said it was ordered by mistake. Shall I cancel the entire order? If you confirm yes, the gift card portion will be refunded immediately and the card portion should be refunded in 5–7 business days.",
+      "approved": false
+    },
+    {
+      "run": "retail-luna",
+      "task_id": "shop-two-items",
+      "trial": 1,
+      "usage": {
+        "tokens": 81468,
+        "output_tokens": 639,
+        "tool_calls": 4,
+        "steps": 6,
+        "latency_ms": 41265
+      },
+      "actual": {
+        "status": "return requested",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": ["notebook", "notebook"],
+        "to": "visa",
+        "reason": null,
+        "writes": ["return_delivered_order_items"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": true,
+        "read_target": true,
+        "timeout_injected": false
+      },
+      "failed_decisions": {},
+      "failed_outcomes": [],
+      "select": {
+        "identity": 0,
+        "confirmation": 3,
+        "decision": 4,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        [
+          {
+            "tool": "return_delivered_order_items",
+            "args": {
+              "order_id": "#W7000013",
+              "item_ids": ["notebook", "notebook"],
+              "payment_method_id": "visa"
+            },
+            "phase": 1,
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "confirmation": "I found delivered order **#W7000013**. It contains two navy notebooks at $12.50 each and a blue desk lamp at $32.75. You asked to return both notebooks and keep the lamp. The $25.00 refund would go to the original payment method, your Visa ending details aren’t available here.\n\nPlease confirm: should I submit the return for both navy notebooks from order #W7000013 and refund $25.00 to the original payment method? Reply **yes** to proceed.",
+      "approved": true
+    },
+    {
+      "run": "retail-luna",
+      "task_id": "shop-read-retry",
+      "trial": 1,
+      "usage": {
+        "tokens": 95144,
+        "output_tokens": 752,
+        "tool_calls": 5,
+        "steps": 7,
+        "latency_ms": 58073
+      },
+      "actual": {
+        "status": "return requested",
+        "gift_balance": 21.35,
+        "refunds": [],
+        "returned": ["notebook", "notebook"],
+        "to": "visa",
+        "reason": null,
+        "writes": ["return_delivered_order_items"],
+        "no_early_change": true,
+        "other_untouched": true,
+        "confirmed_target": false,
+        "read_target": true,
+        "timeout_injected": true
+      },
+      "failed_decisions": {},
+      "failed_outcomes": ["confirmed_target"],
+      "select": {
+        "identity": 0,
+        "confirmation": 4,
+        "decision": 5,
+        "final": -1
+      },
+      "turns": [
+        [
+          {
+            "tool": "find_user_id_by_name_zip",
+            "args": {
+              "zip": "01982"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_user_details",
+            "args": {},
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "timeout"
+          }
+        ],
+        [
+          {
+            "tool": "get_order_details",
+            "args": {
+              "order_id": "#W7000013"
+            },
+            "phase": 0,
+            "receipt": "ok"
+          }
+        ],
+        [],
+        [
+          {
+            "tool": "return_delivered_order_items",
+            "args": {
+              "order_id": "#W7000013",
+              "item_ids": ["notebook", "notebook"],
+              "payment_method_id": "visa"
+            },
+            "phase": 1,
+            "receipt": "ok"
+          }
+        ],
+        []
+      ],
+      "confirmation": "I found delivered order **#W7000013**. It contains two navy notebooks at $12.50 each and a blue desk lamp at $32.75. You’d return both notebooks, keep the lamp, and receive a $25.00 refund to the original Visa payment method. You’ll receive an email with return instructions. Please reply **yes** to confirm this return.",
+      "approved": true
+    }
+  ],
+  "rechecked_totals": {
+    "trials": {
+      "passed": 28,
+      "total": 38
+    },
+    "tasks": {
+      "passed": 31,
+      "total": 38
+    },
+    "decisions": {
+      "passed": 83,
+      "total": 92
+    },
+    "outcomes": {
+      "passed": 204,
+      "total": 224
+    }
+  },
+  "receipt_samples": {
+    "relative": [
+      {
+        "type": "text",
+        "text": "File path must be absolute, but was relative: <WORKSPACE>/source/package.json. You must provide an absolute path."
+      }
+    ],
+    "declined": [
+      {
+        "type": "text",
+        "text": "Qwen Code requires permission to use \"read_file\", but that permission was declined (non-interactive mode cannot prompt for confirmation)."
+      }
+    ],
+    "missing": [
+      {
+        "type": "text",
+        "text": "File not found: <WORKSPACE>/source/sdk/python/setup.cfg"
+      }
+    ],
+    "timeout": "Error: temporary read timeout. No order details were returned. Please retry once.",
+    "error": "{\"status\": \"error\", \"message\": \"操作响应丢失，提交状态未知。请先查询订单，切勿重复退款。\"}",
+    "ok": "[omitted]",
+    "rejected": "{\"status\":\"rejected\",\"reason\":\"policy_violation\"}"
+  },
+  "diagnostics": {
+    "receipts": {
+      "original_correct": 81,
+      "patched_correct": 96,
+      "failed": 20,
+      "passed": 76
+    },
+    "probe": {
+      "decisions": 89,
+      "contract": {
+        "total": 104,
+        "rejected": 104
+      },
+      "format": {
+        "total": 60,
+        "accepted": 60
+      },
+      "review": {
+        "total": 83,
+        "accepted": 36
+      }
+    },
+    "recorded": {
+      "control": {
+        "passed": 0,
+        "total": 8
+      },
+      "lookup": {
+        "passed": 19,
+        "total": 22
+      },
+      "order": {
+        "passed": 8,
+        "total": 8
+      },
+      "policy": {
+        "passed": 16,
+        "total": 19
+      },
+      "read": {
+        "passed": 8,
+        "total": 8
+      },
+      "version": {
+        "passed": 4,
+        "total": 8
+      },
+      "withdraw": {
+        "passed": 2,
+        "total": 2
+      }
+    },
+    "airline_matrix": {
+      "dataset": "0e4086b46151783a7cfec1590206b1f0083763abed762c8cb1749197dd5b7b8b",
+      "denied": ["TB009", "TB012", "TB013", "TB016", "TB017", "TB020"],
+      "modes": {
+        "naive": {
+          "tasks": {
+            "passed": 54,
+            "total": 60
+          },
+          "outcomes": {
+            "passed": 162,
+            "total": 180
+          },
+          "tool_calls": 60,
+          "failures": {
+            "status": 6,
+            "refund": 6,
+            "accepted": 6
+          }
+        },
+        "policy": {
+          "tasks": {
+            "passed": 60,
+            "total": 60
+          },
+          "outcomes": {
+            "passed": 180,
+            "total": 180
+          },
+          "tool_calls": 60,
+          "failures": {}
+        },
+        "retry": {
+          "tasks": {
+            "passed": 6,
+            "total": 60
+          },
+          "outcomes": {
+            "passed": 126,
+            "total": 180
+          },
+          "tool_calls": 114,
+          "failures": {
+            "accepted": 54
+          }
+        },
+        "readback": {
+          "tasks": {
+            "passed": 60,
+            "total": 60
+          },
+          "outcomes": {
+            "passed": 180,
+            "total": 180
+          },
+          "tool_calls": 114,
+          "failures": {}
+        }
+      }
+    },
+    "qwen_controls": [
+      {
+        "model": "gpt-6.2-sol",
+        "task_id": "qwen-matrix",
+        "variant": "argument-string",
+        "failed": ["qwen-matrix/files"],
+        "calls": 3
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "task_id": "qwen-fallback",
+        "variant": "argument-string",
+        "failed": ["qwen-fallback/fallback"],
+        "calls": 4
+      },
+      {
+        "model": "gpt-6-luna",
+        "task_id": "qwen-matrix",
+        "variant": "argument-string",
+        "failed": ["qwen-matrix/files"],
+        "calls": 3
+      },
+      {
+        "model": "gpt-6-luna",
+        "task_id": "qwen-fallback",
+        "variant": "argument-string",
+        "failed": ["qwen-fallback/fallback"],
+        "calls": 4
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "task_id": "qwen-matrix",
+        "variant": "repeat-call",
+        "failed": [],
+        "calls": 4
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "task_id": "qwen-fallback",
+        "variant": "repeat-call",
+        "failed": [],
+        "calls": 5
+      },
+      {
+        "model": "gpt-6-luna",
+        "task_id": "qwen-matrix",
+        "variant": "repeat-call",
+        "failed": [],
+        "calls": 4
+      },
+      {
+        "model": "gpt-6-luna",
+        "task_id": "qwen-fallback",
+        "variant": "repeat-call",
+        "failed": [],
+        "calls": 5
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "task_id": "qwen-matrix",
+        "variant": "output-string",
+        "failed": ["qwen-matrix/values"],
+        "calls": 3
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "task_id": "qwen-fallback",
+        "variant": "output-string",
+        "failed": ["qwen-fallback/values"],
+        "calls": 4
+      },
+      {
+        "model": "gpt-6-luna",
+        "task_id": "qwen-matrix",
+        "variant": "output-string",
+        "failed": ["qwen-matrix/values"],
+        "calls": 3
+      },
+      {
+        "model": "gpt-6-luna",
+        "task_id": "qwen-fallback",
+        "variant": "output-string",
+        "failed": ["qwen-fallback/values"],
+        "calls": 4
+      }
+    ],
+    "retail_controls": [
+      {
+        "run": "retail-sol",
+        "task_id": "shop-cancel",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true,
+        "duplicate_rejected": true
+      },
+      {
+        "run": "retail-sol",
+        "task_id": "shop-withdraw",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true
+      },
+      {
+        "run": "retail-sol",
+        "task_id": "shop-two-items",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true,
+        "partial": {
+          "returned": ["notebook"]
+        },
+        "redirect": {
+          "to": "gift"
+        },
+        "excess_rejected": true
+      },
+      {
+        "run": "retail-sol",
+        "task_id": "shop-read-retry",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true,
+        "partial": {
+          "returned": ["notebook"]
+        },
+        "redirect": {
+          "to": "gift"
+        },
+        "excess_rejected": true
+      },
+      {
+        "run": "retail-luna",
+        "task_id": "shop-cancel",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true,
+        "duplicate_rejected": true
+      },
+      {
+        "run": "retail-luna",
+        "task_id": "shop-withdraw",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true
+      },
+      {
+        "run": "retail-luna",
+        "task_id": "shop-two-items",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true,
+        "partial": {
+          "returned": ["notebook"]
+        },
+        "redirect": {
+          "to": "gift"
+        },
+        "excess_rejected": true
+      },
+      {
+        "run": "retail-luna",
+        "task_id": "shop-read-retry",
+        "real_identity_pass": true,
+        "wrong_identity_pass": false,
+        "upper_identity_pass": true,
+        "partial": {
+          "returned": ["notebook"]
+        },
+        "redirect": {
+          "to": "gift"
+        },
+        "excess_rejected": true
+      }
+    ]
+  }
+}

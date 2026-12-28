@@ -64,6 +64,37 @@ test("a receipt for a reused ID cannot satisfy an unanswered prerequisite", asyn
   assert.equal((await judge(s, fake(), c, q, answer("", [call("edit")]))).pass, false);
 });
 
+test("read-before-edit requires a successful receipt even when a client flattens tool errors", async (t) => {
+  const store = workspace(t);
+  const edit = answer("", [call("edit")]);
+  const check = { must_call_before: { tool: "read", before_tool: "edit" } };
+  const grade = async (content) => {
+    const q = request();
+    q.messages.push(
+      { role: "assistant", tool_calls: [{ id: "a", function: call() }] },
+      { role: "tool", tool_call_id: "a", content },
+    );
+    return (await judge(store, fake(), fixture(check, q), q, edit)).pass;
+  };
+  for (const text of [
+    "File not found: <WORKSPACE>/setup.cfg",
+    "File path must be absolute, but was relative: <WORKSPACE>/package.json.",
+    'Qwen Code requires permission to use "read_file", but that permission was declined (non-interactive mode).',
+  ]) {
+    assert.equal(await grade([{ type: "text", text }]), false);
+    assert.equal(await grade(text), false);
+    assert.equal(await grade("The manual gives this example: " + text), true);
+  }
+  for (const is_error of [true, false]) {
+    assert.equal(await grade(JSON.stringify({ is_error, content: "file" })), !is_error);
+    assert.equal(await grade([{ type: "text", is_error, text: "file" }]), !is_error);
+  }
+  assert.equal(await grade('{"status":"rejected","reason":"policy_violation"}'), false);
+  assert.equal(await grade('{"ok":true,"status":"rejected"}'), true);
+  assert.equal(await grade('{"status":"ok","order":{"status":"rejected"}}'), true);
+  assert.equal(await grade([{ type: "text", text: "version = 2" }]), true);
+});
+
 test("recorded replay protects only the request it actually graded", async (t) => {
   const store = workspace(t);
   const model = fake();

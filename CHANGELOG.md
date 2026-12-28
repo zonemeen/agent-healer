@@ -2,6 +2,12 @@
 
 These milestones are included in the local 0.5.0 build. No intermediate release is required.
 
+## Unreleased
+
+- Restore workspace paths for declared local readers in proxy child processes. Keep package versions such as `pnpm@11.9.0` intact during redaction.
+- Recognize rejected operations and flattened file read errors when checking prerequisites and retries. Recheck pending patch approvals under the updated rules.
+- Record Pi output token counts when the provider reports them.
+
 ## 0.2.1
 
 - Check YAML cases and imported checkpoints against the same tool and JSON Schema rules. Invalid edits fail before live replay.

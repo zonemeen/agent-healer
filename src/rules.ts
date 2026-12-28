@@ -116,18 +116,31 @@ function schemaError(schema: object, data: unknown, schemas?: SchemaCache) {
   }
 }
 export function isFailure(content: unknown): boolean {
-  if (Array.isArray(content)) return content.some((part) => isFailure(part?.text ?? part));
+  if (Array.isArray(content))
+    return content.some(
+      (part) => part?.is_error === true || part?.isError === true || isFailure(part?.text ?? part),
+    );
   const text = String(content);
   try {
     const data = typeof content === "string" ? JSON.parse(text) : content;
     if (data && typeof data === "object")
       return Boolean(
-        data.error || data.isError || data.ok === false || ["error", "failed"].includes(data.status),
+        data.error ||
+        data.isError ||
+        data.is_error === true ||
+        data.ok === false ||
+        ["error", "failed"].includes(data.status) ||
+        (data.status === "rejected" && data.ok !== true),
       );
   } catch {
     /* plain text */
   }
-  return /^\s*(?:error\b|failed\b|exception\b|失败|报错)/i.test(text);
+  // Some Chat Completions adapters flatten failed tool results into plain text.
+  return (
+    /^\s*(?:error\b|failed\b|exception\b|失败|报错|file not found:|file path must be absolute, but was relative:)/i.test(
+      text,
+    ) || /^\s*Qwen Code requires permission to use "[^"]+", but that permission was declined\b/i.test(text)
+  );
 }
 function retryLoop(req: Request) {
   const past = new Map<string, { call: Call; turn: number }>();

@@ -19,6 +19,7 @@ export function maskKey(text: string, key = process.env.HEALER_OPENAI_API_KEY) {
   return key.length >= 8 ? text.replaceAll(key, "<SECRET>") : text;
 }
 
+// Keep package versions such as pnpm@11.9.0 when masking email addresses.
 export function clean(text: string, root: string): string {
   return maskKey(text)
     .replaceAll(root, "<WORKSPACE>")
@@ -31,7 +32,7 @@ export function clean(text: string, root: string): string {
       /((?:api[_-]?key|password|secret|(?:access[_-]?|refresh[_-]?)?token|authorization)\s*["']?\s*[:=]\s*["']?)[^\s"'&,;\\]+/gi,
       "$1<SECRET>",
     )
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "<EMAIL>")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (s) => (/@\d+\.\d+\.\d+$/.test(s) ? s : "<EMAIL>"))
     .replace(/(?<!\d)(?:(?:\+?86[- ]?)?1[3-9]\d{9}|\+\d[\d -]{8,14}\d)(?!\d)/g, "<PHONE>");
 }
 const mediaParts = new Set(["file", "input_file", "image_url", "input_image", "input_audio"]);
