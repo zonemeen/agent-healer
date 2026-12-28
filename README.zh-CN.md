@@ -10,10 +10,10 @@ Agent Healer 是本地运行的 Agent 评测工具。你可以检查单步决策
 
 用一个正确答案检查评测规则。3 箱货，每箱 9 件，Agent 回答 27 件。如果它答成 28 件，你的测试能发现吗？
 
-在已有项目中使用 Node.js 22.19+ 和 pnpm 安装 [CLI 和 TypeScript SDK](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0)。首次安装需要联网。示例可离线运行，无需克隆源码、安装 Codex 或提供模型密钥。
+在已有项目中使用 Node.js 22.19+ 和 pnpm 安装 [CLI 和 TypeScript SDK](https://www.npmjs.com/package/agent-healer)。首次安装需要联网。示例可离线运行，无需克隆源码、安装 Codex 或提供模型密钥。
 
 ```sh
-pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.5.0/agent-healer-0.5.0.tgz
+pnpm add -D agent-healer@0.5.0
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -32,7 +32,7 @@ pnpm exec healer probe .eval/example.json
 | 保留现有模型 | 用 [TypeScript](#从-typescript-接入) 或 [Python](#从-python-接入) SDK 包装客户端。 |
 | 实时回放或修复 | [选择推理后端](#选择推理后端)，对已保存的用例执行 `test` 或 `heal`。 |
 
-录制 Python 程序时，另装 [Python SDK](#从-python-接入)。上面的命令直接安装 GitHub Release 的预编译包，发布页提供 SHA-256 校验清单。
+录制 Python 程序时，另装 [Python SDK](#从-python-接入)。[GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) 也提供两个安装包和 SHA-256 校验清单。
 
 ## 运行完整任务
 

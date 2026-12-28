@@ -24,7 +24,7 @@ Run `healer trace last` in the same directory or set `HEALER_ROOT` to a shared t
 
 ## Run a complete Python task
 
-Install the Node CLI in your project with `pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.5.0/agent-healer-0.5.0.tgz`. It can run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
+Install the Node CLI in your project with `pnpm add -D agent-healer@0.5.0`. It can run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
 
 ```json
 {"task_id":"packing","input":{"boxes":3,"each":9},"expected":{"units":27}}

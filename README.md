@@ -10,10 +10,10 @@ A customer asks when an order will ship. The support agent calls the right tool,
 
 An agent packs three boxes of nine units and reports 27. Your test passes. Would it catch 28?
 
-Install the [CLI and TypeScript SDK](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) in your project with Node.js 22.19+ and pnpm. The first install needs a network connection. The example runs offline without a source checkout, Codex or a model API key.
+Install the [CLI and TypeScript SDK](https://www.npmjs.com/package/agent-healer) in your project with Node.js 22.19+ and pnpm. The first install needs a network connection. The example runs offline without a source checkout, Codex or a model API key.
 
 ```sh
-pnpm add -D https://github.com/zonemeen/agent-healer/releases/download/v0.5.0/agent-healer-0.5.0.tgz
+pnpm add -D agent-healer@0.5.0
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -32,7 +32,7 @@ pnpm exec healer probe .eval/example.json
 | Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
 | Replay or repair a decision | [Choose a backend](#choose-a-backend) and run `test` or `heal` on a saved case. |
 
-For Python recording, add the [Python SDK](#connect-from-python). The command above installs the prebuilt GitHub release. Its assets include SHA-256 checksums.
+For Python recording, add the [Python SDK](#connect-from-python). The [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) also includes both packages and their SHA-256 checksums.
 
 ## Run complete tasks
 
