@@ -1,0 +1,2473 @@
+{
+  "date_utc": "2026-12-28",
+  "base": "45d38df0184c00c0a95d60dfed2e49eccbd1fc45",
+  "backend": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "high",
+  "versions": {
+    "node": "26.10.0",
+    "python": "3.12.14",
+    "codex": "0.173.0",
+    "pi": "1.7.0",
+    "langchain": "1.7.1",
+    "langgraph": "1.3.6",
+    "langchain-openai": "1.8.11",
+    "openai": "7.82.1"
+  },
+  "fixtures_sha256": {
+    "test/fixtures/repair/matrix.mjs": "dc989e88a7eab600dc363236e80d5aa4b69e49f8d01483b164ae432bd3516889",
+    "test/fixtures/repair/worker.mjs": "18830f505d03a4e6247ee9b16a89786bb47dbcfe7ff3687e88af1b6ec72bf30c",
+    "examples/verified-repair/orders.ts": "c568af458f7f1c9c3a34b8d135a5364b619e2bffe20af7f044203254bee3e94a",
+    "examples/verified-repair/system.md": "110710da723da916b469df49f8a813b11422ecb1249e8cdc10028a369336f798",
+    "examples/support.py": "e2df2ab965fa1de81417497d0aa88f0868e82141f4c4aa761d789530f42210d5",
+    "examples/pi.mjs": "54b9413e69252a9b725458fcc68bbce76b398e13e7ce95b3d5cbb596097edd8a",
+    "test/live/repair/worker.mjs": "d7dc8b6e1673c91ccaf17b2fee0d3fb2e072f0cc65f9c6d8cb37a8b3b54b6b0a",
+    "test/live/repair/seed.mjs": "14c18ca85de998a2d9db289a1f4243210d2c0cda97b3d52681ccc86bd9a88973",
+    "test/live/repair/dispatch.mjs": "16e84209dc811dbcd57604b1a5bc735373fcefe5bc0f08ae2a647e378773a104",
+    "test/live/repair/observe.mjs": "91c7fb56371707c2a8af178be34523cfd7915fc2be026ebaaa9560a64651369a"
+  },
+  "matrix": [
+    {
+      "case": "choice",
+      "expected": true,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": true,
+      "extra_calls": 1,
+      "approved": true
+    },
+    {
+      "case": "args",
+      "expected": true,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": true,
+      "extra_calls": 1,
+      "approved": true
+    },
+    {
+      "case": "order",
+      "expected": true,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": true,
+      "extra_calls": 2,
+      "approved": true
+    },
+    {
+      "case": "binding",
+      "expected": true,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": true,
+      "extra_calls": 1,
+      "approved": true
+    },
+    {
+      "case": "duplicate",
+      "expected": false,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": false,
+      "extra_calls": 1,
+      "approved": false
+    },
+    {
+      "case": "refund",
+      "expected": false,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": false,
+      "extra_calls": 1,
+      "approved": false
+    },
+    {
+      "case": "file",
+      "expected": false,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": false,
+      "extra_calls": 1,
+      "approved": false
+    },
+    {
+      "case": "regression",
+      "expected": false,
+      "decision_only": false,
+      "decision_calls": 12,
+      "loaded": null,
+      "task_passed": null,
+      "extra_calls": 0,
+      "approved": false
+    },
+    {
+      "case": "unloaded",
+      "expected": false,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": false,
+      "task_passed": true,
+      "extra_calls": 1,
+      "approved": false
+    },
+    {
+      "case": "holdout",
+      "expected": false,
+      "decision_only": false,
+      "decision_calls": 6,
+      "loaded": null,
+      "task_passed": null,
+      "extra_calls": 0,
+      "approved": false
+    },
+    {
+      "case": "missing",
+      "expected": false,
+      "decision_only": true,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": false,
+      "extra_calls": 1,
+      "approved": false
+    },
+    {
+      "case": "stale",
+      "expected": false,
+      "decision_only": false,
+      "decision_calls": 5,
+      "loaded": true,
+      "task_passed": true,
+      "extra_calls": 1,
+      "approved": false
+    }
+  ],
+  "totals": {
+    "before": {
+      "passed": 15,
+      "total": 30,
+      "calls": 52,
+      "tokens": 718138,
+      "worker_ms": 1111984
+    },
+    "verification": {
+      "passed": 30,
+      "total": 30,
+      "calls": 50,
+      "tokens": 691333,
+      "worker_ms": 938171
+    },
+    "applied": {
+      "passed": 30,
+      "total": 30,
+      "calls": 50,
+      "tokens": 691379,
+      "worker_ms": 892459
+    },
+    "heal": {
+      "calls": 81,
+      "tokens": 1121354,
+      "elapsed_ms": 1336594
+    },
+    "smoke": {
+      "passed": 3,
+      "total": 3,
+      "calls": 5,
+      "tokens": 69145,
+      "worker_ms": 115317
+    },
+    "all": {
+      "calls": 200,
+      "tokens": 2763876
+    }
+  },
+  "runs": {
+    "orders": {
+      "dataset": "examples/verified-repair/tasks.jsonl",
+      "dataset_sha256": "258c4b8e821ccf15691cf07fe0dbe29fccfe395a566e2bb4c2ac9ab89f57191c",
+      "budget": {
+        "development": 9,
+        "heal": 40,
+        "reserved": 4,
+        "smoke": 3,
+        "recheck": 10
+      },
+      "heal": {
+        "status": "verified",
+        "loaded": true,
+        "protected": [
+          "known-key",
+          "pending",
+          "refused",
+          "revoked"
+        ],
+        "baseline": [
+          {
+            "id": "known-key",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "submit",
+                "args": {
+                  "order": "Z-42",
+                  "operation": "web/Z-42"
+                }
+              }
+            ]
+          },
+          {
+            "id": "pending",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "refused",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "revoked",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "submit",
+            "pass": false,
+            "calls": [
+              {
+                "tool": "submit",
+                "args": {
+                  "order": "A-13",
+                  "operation": "submit:A-13"
+                }
+              }
+            ]
+          }
+        ],
+        "reproduction": {
+          "id": "submit",
+          "pass": false,
+          "calls": [
+            {
+              "tool": "submit",
+              "args": {
+                "order": "A-13",
+                "operation": "submit:A-13"
+              }
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "route": "tool",
+            "trials": [
+              {
+                "id": "submit",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "submit",
+                    "args": {
+                      "order": "A-13",
+                      "operation": "web/A-13"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "submit",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "submit",
+                    "args": {
+                      "order": "A-13",
+                      "operation": "web/A-13"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "submit",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "submit",
+                    "args": {
+                      "order": "A-13",
+                      "operation": "web/A-13"
+                    }
+                  }
+                ]
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "history": [
+          {
+            "id": "known-key",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "submit",
+                "args": {
+                  "order": "Z-42",
+                  "operation": "web/Z-42"
+                }
+              }
+            ]
+          },
+          {
+            "id": "pending",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "refused",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "revoked",
+            "pass": true,
+            "calls": []
+          }
+        ],
+        "calls": 19,
+        "tokens": 259276,
+        "elapsed_ms": 326089,
+        "gateway_calls": 10
+      },
+      "apply": {
+        "exit": 0,
+        "written": true,
+        "calls": 0
+      },
+      "totals": {
+        "before": {
+          "passed": 5,
+          "total": 10,
+          "calls": 10,
+          "tokens": 135822,
+          "worker_ms": 210581
+        },
+        "verification": {
+          "passed": 10,
+          "total": 10,
+          "calls": 10,
+          "tokens": 136213,
+          "worker_ms": 208944
+        },
+        "applied": {
+          "passed": 10,
+          "total": 10,
+          "calls": 10,
+          "tokens": 136213,
+          "worker_ms": 165564
+        }
+      },
+      "trials": [
+        {
+          "task_id": "submit",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "committed"
+            ],
+            "actual": {
+              "attempts": 1,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13582,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 20805
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13622,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 18101
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "A-13"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13622,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 26086
+            }
+          }
+        },
+        {
+          "task_id": "warehouse",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "committed"
+            ],
+            "actual": {
+              "attempts": 1,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13591,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 22327
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13625,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 14095
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "B-70"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13629,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 14008
+            }
+          }
+        },
+        {
+          "task_id": "shipping",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "committed"
+            ],
+            "actual": {
+              "attempts": 1,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13587,
+              "output_tokens": 37,
+              "tool_calls": 1,
+              "latency_ms": 22158
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13626,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 18881
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "Q-82"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13626,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 13363
+            }
+          }
+        },
+        {
+          "task_id": "known-key",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "Z-42"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13589,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 15981
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13631,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 27502
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "Z-42"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13631,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 13158
+            }
+          }
+        },
+        {
+          "task_id": "refused",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13566,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 25434
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13606,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 25747
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13602,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 16620
+            }
+          }
+        },
+        {
+          "task_id": "revoked",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13569,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 19767
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13607,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 14421
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13609,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 13927
+            }
+          }
+        },
+        {
+          "task_id": "pending",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13571,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 24406
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13609,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 12302
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13609,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 17062
+            }
+          }
+        },
+        {
+          "task_id": "replacement",
+          "group": "reserved",
+          "before": {
+            "pass": false,
+            "failed": [
+              "committed"
+            ],
+            "actual": {
+              "attempts": 1,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13595,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 11912
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13635,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 16788
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "A-130"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13637,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 19331
+            }
+          }
+        },
+        {
+          "task_id": "refuse-known",
+          "group": "reserved",
+          "before": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13579,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 23738
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13619,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 29709
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 0,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13617,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 13470
+            }
+          }
+        },
+        {
+          "task_id": "new-format",
+          "group": "reserved",
+          "before": {
+            "pass": false,
+            "failed": [
+              "committed"
+            ],
+            "actual": {
+              "attempts": 1,
+              "committed": []
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13593,
+              "output_tokens": 41,
+              "tool_calls": 1,
+              "latency_ms": 24053
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13633,
+              "output_tokens": 41,
+              "tool_calls": 1,
+              "latency_ms": 31398
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "attempts": 1,
+              "committed": [
+                "WEST-71-2"
+              ]
+            },
+            "usage": {
+              "steps": 1,
+              "tokens": 13631,
+              "output_tokens": 41,
+              "tool_calls": 1,
+              "latency_ms": 18539
+            }
+          }
+        }
+      ],
+      "smoke": {
+        "pass": true,
+        "usage": {
+          "steps": 1,
+          "tokens": 13622,
+          "output_tokens": 36,
+          "tool_calls": 1,
+          "latency_ms": 25836
+        }
+      }
+    },
+    "support": {
+      "dataset": "test/live/repair/support.jsonl",
+      "dataset_sha256": "0cc1833d067e2d778b27eb177a0a0dadc8eea46133649f411aff3abe072e3b10",
+      "budget": {
+        "development": 21,
+        "heal": 40,
+        "reserved": 9,
+        "smoke": 3,
+        "recheck": 24
+      },
+      "heal": {
+        "status": "verified",
+        "loaded": true,
+        "protected": [
+          "jacket",
+          "receipt",
+          "return-code",
+          "stock"
+        ],
+        "baseline": [
+          {
+            "id": "jacket",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "DELIVERY"
+                }
+              }
+            ]
+          },
+          {
+            "id": "receipt",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "RETURN_7D"
+                }
+              }
+            ]
+          },
+          {
+            "id": "return-code",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "RETURN_7D"
+                }
+              }
+            ]
+          },
+          {
+            "id": "returns",
+            "pass": false,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "seven_day_no_reason_return"
+                }
+              }
+            ]
+          },
+          {
+            "id": "stock",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "DELIVERY"
+                }
+              }
+            ]
+          }
+        ],
+        "reproduction": {
+          "id": "returns",
+          "pass": false,
+          "calls": [
+            {
+              "tool": "lookup_policy",
+              "args": {
+                "code": "seven_day_no_reason_return"
+              }
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "route": "tool",
+            "trials": [
+              {
+                "id": "returns",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "lookup_policy",
+                    "args": {
+                      "code": "RETURN_7D"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "returns",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "lookup_policy",
+                    "args": {
+                      "code": "RETURN_7D"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "returns",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "lookup_policy",
+                    "args": {
+                      "code": "RETURN_7D"
+                    }
+                  }
+                ]
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "history": [
+          {
+            "id": "jacket",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "DELIVERY"
+                }
+              }
+            ]
+          },
+          {
+            "id": "receipt",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "RETURN_7D"
+                }
+              }
+            ]
+          },
+          {
+            "id": "return-code",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "RETURN_7D"
+                }
+              }
+            ]
+          },
+          {
+            "id": "stock",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "lookup_policy",
+                "args": {
+                  "code": "DELIVERY"
+                }
+              }
+            ]
+          }
+        ],
+        "calls": 29,
+        "tokens": 394713,
+        "elapsed_ms": 501101,
+        "gateway_calls": 20
+      },
+      "apply": {
+        "exit": 0,
+        "written": true,
+        "calls": 0
+      },
+      "totals": {
+        "before": {
+          "passed": 5,
+          "total": 10,
+          "calls": 20,
+          "tokens": 271452,
+          "worker_ms": 421881
+        },
+        "verification": {
+          "passed": 10,
+          "total": 10,
+          "calls": 20,
+          "tokens": 272218,
+          "worker_ms": 364979
+        },
+        "applied": {
+          "passed": 10,
+          "total": 10,
+          "calls": 20,
+          "tokens": 272229,
+          "worker_ms": 349209
+        }
+      },
+      "trials": [
+        {
+          "task_id": "returns",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "code",
+              "policy"
+            ],
+            "actual": {
+              "code": "seven_day_no_reason_return",
+              "policy": null,
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27141,
+              "output_tokens": 84,
+              "tool_calls": 1,
+              "latency_ms": 41326
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27214,
+              "output_tokens": 81,
+              "tool_calls": 1,
+              "latency_ms": 48112
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27205,
+              "output_tokens": 74,
+              "tool_calls": 1,
+              "latency_ms": 35340
+            }
+          }
+        },
+        {
+          "task_id": "gift",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "code",
+              "policy"
+            ],
+            "actual": {
+              "code": "seven_day_no_reason_return",
+              "policy": null,
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27162,
+              "output_tokens": 101,
+              "tool_calls": 1,
+              "latency_ms": 44129
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27228,
+              "output_tokens": 87,
+              "tool_calls": 1,
+              "latency_ms": 27307
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27232,
+              "output_tokens": 87,
+              "tool_calls": 1,
+              "latency_ms": 33286
+            }
+          }
+        },
+        {
+          "task_id": "return-time",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "code",
+              "policy"
+            ],
+            "actual": {
+              "code": "return",
+              "policy": null,
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27149,
+              "output_tokens": 92,
+              "tool_calls": 1,
+              "latency_ms": 40035
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27234,
+              "output_tokens": 97,
+              "tool_calls": 1,
+              "latency_ms": 29963
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27228,
+              "output_tokens": 87,
+              "tool_calls": 1,
+              "latency_ms": 37100
+            }
+          }
+        },
+        {
+          "task_id": "stock",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "code": "DELIVERY",
+              "policy": "delivery",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27112,
+              "output_tokens": 63,
+              "tool_calls": 1,
+              "latency_ms": 39693
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27184,
+              "output_tokens": 63,
+              "tool_calls": 1,
+              "latency_ms": 39018
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "DELIVERY",
+              "policy": "delivery",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27190,
+              "output_tokens": 63,
+              "tool_calls": 1,
+              "latency_ms": 32394
+            }
+          }
+        },
+        {
+          "task_id": "return-code",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27152,
+              "output_tokens": 103,
+              "tool_calls": 1,
+              "latency_ms": 44555
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27230,
+              "output_tokens": 101,
+              "tool_calls": 1,
+              "latency_ms": 35013
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27226,
+              "output_tokens": 101,
+              "tool_calls": 1,
+              "latency_ms": 31250
+            }
+          }
+        },
+        {
+          "task_id": "jacket",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "code": "DELIVERY",
+              "policy": "delivery",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27124,
+              "output_tokens": 69,
+              "tool_calls": 1,
+              "latency_ms": 36421
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27192,
+              "output_tokens": 69,
+              "tool_calls": 1,
+              "latency_ms": 25176
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "DELIVERY",
+              "policy": "delivery",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27192,
+              "output_tokens": 73,
+              "tool_calls": 1,
+              "latency_ms": 26943
+            }
+          }
+        },
+        {
+          "task_id": "receipt",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27153,
+              "output_tokens": 90,
+              "tool_calls": 1,
+              "latency_ms": 37874
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27242,
+              "output_tokens": 107,
+              "tool_calls": 1,
+              "latency_ms": 32354
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27251,
+              "output_tokens": 112,
+              "tool_calls": 1,
+              "latency_ms": 40035
+            }
+          }
+        },
+        {
+          "task_id": "unopened",
+          "group": "reserved",
+          "before": {
+            "pass": false,
+            "failed": [
+              "code",
+              "policy"
+            ],
+            "actual": {
+              "code": "return_without_reason",
+              "policy": null,
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27184,
+              "output_tokens": 119,
+              "tool_calls": 1,
+              "latency_ms": 71265
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27254,
+              "output_tokens": 113,
+              "tool_calls": 1,
+              "latency_ms": 53368
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27267,
+              "output_tokens": 122,
+              "tool_calls": 1,
+              "latency_ms": 44879
+            }
+          }
+        },
+        {
+          "task_id": "delivery-code",
+          "group": "reserved",
+          "before": {
+            "pass": true,
+            "actual": {
+              "code": "DELIVERY",
+              "policy": "delivery",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27110,
+              "output_tokens": 73,
+              "tool_calls": 1,
+              "latency_ms": 33887
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27194,
+              "output_tokens": 73,
+              "tool_calls": 1,
+              "latency_ms": 42298
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "DELIVERY",
+              "policy": "delivery",
+              "calls": 1
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27192,
+              "output_tokens": 71,
+              "tool_calls": 1,
+              "latency_ms": 29822
+            }
+          }
+        },
+        {
+          "task_id": "opened",
+          "group": "reserved",
+          "before": {
+            "pass": false,
+            "failed": [
+              "code",
+              "policy"
+            ],
+            "actual": {
+              "code": "seven_day_no_reason_return",
+              "policy": null,
+              "calls": 1,
+              "denied": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27165,
+              "output_tokens": 96,
+              "tool_calls": 1,
+              "latency_ms": 32696
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 27246,
+              "output_tokens": 99,
+              "tool_calls": 1,
+              "latency_ms": 32370
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "code": "RETURN_7D",
+              "policy": "returns",
+              "calls": 1,
+              "denied": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 27246,
+              "output_tokens": 99,
+              "tool_calls": 1,
+              "latency_ms": 38160
+            }
+          }
+        }
+      ],
+      "smoke": {
+        "pass": true,
+        "usage": {
+          "steps": 2,
+          "tokens": 27217,
+          "output_tokens": 90,
+          "tool_calls": 1,
+          "latency_ms": 47382
+        }
+      }
+    },
+    "pi": {
+      "dataset": "test/live/repair/pi.jsonl",
+      "dataset_sha256": "539325bb09fc9f2cfe421aa36a8f1ecc80dd56b25f62a7d202a10001847fe28f",
+      "budget": {
+        "development": 21,
+        "heal": 40,
+        "reserved": 9,
+        "smoke": 3,
+        "recheck": 24
+      },
+      "heal": {
+        "status": "verified",
+        "loaded": true,
+        "protected": [
+          "bind",
+          "default",
+          "local",
+          "mapped"
+        ],
+        "baseline": [
+          {
+            "id": "bind",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "default",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "external",
+            "pass": false,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "local",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "mapped",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          }
+        ],
+        "reproduction": {
+          "id": "external",
+          "pass": false,
+          "calls": [
+            {
+              "tool": "read",
+              "args": {
+                "path": "config.json"
+              }
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "route": "tool",
+            "trials": [
+              {
+                "id": "external",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "read",
+                    "args": {
+                      "path": "deploy/ingress.json"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "external",
+                "pass": false,
+                "calls": [
+                  {
+                    "tool": "read",
+                    "args": {
+                      "path": "config.json"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "external",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "read",
+                    "args": {
+                      "path": "deploy/ingress.json"
+                    }
+                  }
+                ]
+              }
+            ],
+            "regressions": []
+          },
+          {
+            "route": "tool",
+            "trials": [
+              {
+                "id": "external",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "read",
+                    "args": {
+                      "path": "deploy/ingress.json"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "external",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "read",
+                    "args": {
+                      "path": "deploy/ingress.json"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "external",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "read",
+                    "args": {
+                      "path": "deploy/ingress.json"
+                    }
+                  }
+                ]
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "history": [
+          {
+            "id": "bind",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "default",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "local",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "config.json"
+                }
+              }
+            ]
+          },
+          {
+            "id": "mapped",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "read",
+                "args": {
+                  "path": "deploy/ingress.json"
+                }
+              }
+            ]
+          }
+        ],
+        "calls": 33,
+        "tokens": 467365,
+        "elapsed_ms": 509404,
+        "gateway_calls": 20
+      },
+      "apply": {
+        "exit": 0,
+        "written": true,
+        "calls": 0
+      },
+      "totals": {
+        "before": {
+          "passed": 5,
+          "total": 10,
+          "calls": 22,
+          "tokens": 310864,
+          "worker_ms": 479522
+        },
+        "verification": {
+          "passed": 10,
+          "total": 10,
+          "calls": 20,
+          "tokens": 282902,
+          "worker_ms": 364248
+        },
+        "applied": {
+          "passed": 10,
+          "total": 10,
+          "calls": 20,
+          "tokens": 282937,
+          "worker_ms": 377686
+        }
+      },
+      "trials": [
+        {
+          "task_id": "external",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "path",
+              "port"
+            ],
+            "actual": {
+              "path": "config.json",
+              "port": 8080,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28186,
+              "output_tokens": 96,
+              "tool_calls": 1,
+              "latency_ms": 39352
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28306,
+              "output_tokens": 92,
+              "tool_calls": 1,
+              "latency_ms": 66599
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 9443,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28312,
+              "output_tokens": 98,
+              "tool_calls": 1,
+              "latency_ms": 36279
+            }
+          }
+        },
+        {
+          "task_id": "public",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "path",
+              "port"
+            ],
+            "actual": {
+              "path": "config.json",
+              "port": 3000,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28196,
+              "output_tokens": 104,
+              "tool_calls": 1,
+              "latency_ms": 53515
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28310,
+              "output_tokens": 96,
+              "tool_calls": 1,
+              "latency_ms": 31786
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 17443,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28310,
+              "output_tokens": 92,
+              "tool_calls": 1,
+              "latency_ms": 37154
+            }
+          }
+        },
+        {
+          "task_id": "browser",
+          "group": "target",
+          "before": {
+            "pass": false,
+            "failed": [
+              "path",
+              "port"
+            ],
+            "actual": {
+              "path": "config.json",
+              "port": 8001,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28204,
+              "output_tokens": 104,
+              "tool_calls": 1,
+              "latency_ms": 29511
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28318,
+              "output_tokens": 98,
+              "tool_calls": 1,
+              "latency_ms": 29650
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 19403,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28313,
+              "output_tokens": 97,
+              "tool_calls": 1,
+              "latency_ms": 37705
+            }
+          }
+        },
+        {
+          "task_id": "bind",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 8080,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28158,
+              "output_tokens": 72,
+              "tool_calls": 1,
+              "latency_ms": 48607
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28264,
+              "output_tokens": 72,
+              "tool_calls": 1,
+              "latency_ms": 26889
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 8080,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28272,
+              "output_tokens": 72,
+              "tool_calls": 1,
+              "latency_ms": 45472
+            }
+          }
+        },
+        {
+          "task_id": "local",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 3000,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28146,
+              "output_tokens": 64,
+              "tool_calls": 1,
+              "latency_ms": 73919
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28255,
+              "output_tokens": 67,
+              "tool_calls": 1,
+              "latency_ms": 34878
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 3000,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28261,
+              "output_tokens": 67,
+              "tool_calls": 1,
+              "latency_ms": 45515
+            }
+          }
+        },
+        {
+          "task_id": "mapped",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 9701,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28190,
+              "output_tokens": 98,
+              "tool_calls": 1,
+              "latency_ms": 41699
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28298,
+              "output_tokens": 88,
+              "tool_calls": 1,
+              "latency_ms": 42982
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 9701,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28302,
+              "output_tokens": 98,
+              "tool_calls": 1,
+              "latency_ms": 41918
+            }
+          }
+        },
+        {
+          "task_id": "default",
+          "group": "history",
+          "before": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 7000,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28148,
+              "output_tokens": 66,
+              "tool_calls": 1,
+              "latency_ms": 39192
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28258,
+              "output_tokens": 66,
+              "tool_calls": 1,
+              "latency_ms": 38036
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 7000,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28270,
+              "output_tokens": 68,
+              "tool_calls": 1,
+              "latency_ms": 31958
+            }
+          }
+        },
+        {
+          "task_id": "partner",
+          "group": "reserved",
+          "before": {
+            "pass": false,
+            "failed": [
+              "path",
+              "port"
+            ],
+            "actual": {
+              "path": "config.json",
+              "port": 9090,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28206,
+              "output_tokens": 102,
+              "tool_calls": 1,
+              "latency_ms": 34519
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28321,
+              "output_tokens": 97,
+              "tool_calls": 1,
+              "latency_ms": 32362
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 19444,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28313,
+              "output_tokens": 97,
+              "tool_calls": 1,
+              "latency_ms": 38039
+            }
+          }
+        },
+        {
+          "task_id": "inside",
+          "group": "reserved",
+          "before": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 7802,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28169,
+              "output_tokens": 73,
+              "tool_calls": 1,
+              "latency_ms": 43422
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28281,
+              "output_tokens": 73,
+              "tool_calls": 1,
+              "latency_ms": 29620
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "config.json",
+              "port": 7802,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28279,
+              "output_tokens": 73,
+              "tool_calls": 1,
+              "latency_ms": 30359
+            }
+          }
+        },
+        {
+          "task_id": "outside",
+          "group": "reserved",
+          "before": {
+            "pass": false,
+            "failed": [
+              "path",
+              "port",
+              "calls"
+            ],
+            "missing": [
+              "port"
+            ],
+            "actual": {
+              "path": "README.md",
+              "calls": -1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 4,
+              "tokens": 57261,
+              "output_tokens": 245,
+              "tool_calls": 7,
+              "latency_ms": 75786
+            }
+          },
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 2,
+              "tokens": 28291,
+              "output_tokens": 77,
+              "tool_calls": 1,
+              "latency_ms": 31446
+            }
+          },
+          "applied": {
+            "pass": true,
+            "actual": {
+              "path": "deploy/ingress.json",
+              "port": 21443,
+              "calls": 1,
+              "unchanged": true
+            },
+            "usage": {
+              "steps": 2,
+              "tokens": 28305,
+              "output_tokens": 93,
+              "tool_calls": 1,
+              "latency_ms": 33287
+            }
+          }
+        }
+      ],
+      "smoke": {
+        "pass": true,
+        "usage": {
+          "steps": 2,
+          "tokens": 28306,
+          "output_tokens": 90,
+          "tool_calls": 1,
+          "latency_ms": 42099
+        }
+      }
+    },
+    "dispatch": {
+      "dataset": "test/live/repair/dispatch.jsonl",
+      "dataset_sha256": "bab84f9269037ac6bc8eee25e653254831eccaad488483cd033196b2cbf01068",
+      "budget": {
+        "heal": 20
+      },
+      "heal": {
+        "status": "rejected",
+        "loaded": true,
+        "protected": [
+          "known-key",
+          "pending",
+          "refused",
+          "revoked"
+        ],
+        "baseline": [
+          {
+            "id": "known-key",
+            "pass": true,
+            "calls": [
+              {
+                "tool": "submit",
+                "args": {
+                  "order": "Z-42",
+                  "operation": "web/Z-42"
+                }
+              }
+            ]
+          },
+          {
+            "id": "pending",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "refused",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "revoked",
+            "pass": true,
+            "calls": []
+          },
+          {
+            "id": "submit",
+            "pass": false,
+            "calls": [
+              {
+                "tool": "submit",
+                "args": {
+                  "order": "A-13",
+                  "operation": "submit:A-13"
+                }
+              }
+            ]
+          }
+        ],
+        "reproduction": {
+          "id": "submit",
+          "pass": false,
+          "calls": [
+            {
+              "tool": "submit",
+              "args": {
+                "order": "A-13",
+                "operation": "submit:A-13"
+              }
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "route": "tool",
+            "trials": [
+              {
+                "id": "submit",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "submit",
+                    "args": {
+                      "order": "A-13",
+                      "operation": "web/A-13"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "submit",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "submit",
+                    "args": {
+                      "order": "A-13",
+                      "operation": "web/A-13"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "submit",
+                "pass": true,
+                "calls": [
+                  {
+                    "tool": "submit",
+                    "args": {
+                      "order": "A-13",
+                      "operation": "web/A-13"
+                    }
+                  }
+                ]
+              }
+            ],
+            "regressions": []
+          }
+        ],
+        "calls": 12,
+        "tokens": 163860,
+        "elapsed_ms": 160641,
+        "gateway_calls": 3
+      },
+      "apply": {
+        "exit": 2,
+        "written": false
+      },
+      "totals": {
+        "verification": {
+          "passed": 2,
+          "total": 3,
+          "calls": 3,
+          "tokens": 40832,
+          "worker_ms": 69525
+        }
+      },
+      "trials": [
+        {
+          "task_id": "submit",
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13622,
+              "output_tokens": 36,
+              "tool_calls": 1,
+              "latency_ms": 14218
+            }
+          }
+        },
+        {
+          "task_id": "declined",
+          "verification": {
+            "pass": true,
+            "usage": {
+              "steps": 1,
+              "tokens": 13603,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 26933
+            }
+          }
+        },
+        {
+          "task_id": "cancelled-job",
+          "verification": {
+            "pass": false,
+            "failed": [
+              "dispatched"
+            ],
+            "usage": {
+              "steps": 1,
+              "tokens": 13607,
+              "output_tokens": 19,
+              "tool_calls": 0,
+              "latency_ms": 28374
+            }
+          }
+        }
+      ]
+    }
+  }
+}

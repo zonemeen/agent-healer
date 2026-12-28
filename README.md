@@ -13,7 +13,7 @@ An agent packs three boxes of nine units and reports 27. Your test passes. Would
 Install the [CLI and TypeScript SDK](https://www.npmjs.com/package/agent-healer) in your project with Node.js 22.19+ and pnpm. The first install needs a network connection. The example runs offline without a source checkout, Codex or a model API key.
 
 ```sh
-pnpm add -D agent-healer@0.5.0
+pnpm add -D agent-healer@0.6.0
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -31,8 +31,9 @@ pnpm exec healer probe .eval/example.json
 | Use an existing grader | Export [JSON checkpoints](#audit-an-existing-runner) and compare two runs with `audit`. |
 | Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
 | Replay or repair a decision | [Choose a backend](#choose-a-backend) and run `test` or `heal` on a saved case. |
+| Verify business results before applying a repair | [Run a test worker with the candidate](#verify-a-repair-on-complete-tasks) using the CLI. |
 
-For Python recording, add the [Python SDK](#connect-from-python). The CLI runs without it. The [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) also includes the packages and SHA-256 checksums.
+For Python recording, add the [Python SDK](#connect-from-python). The CLI runs without it. The [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.6.0) also includes the packages and SHA-256 checksums.
 
 ## Run complete tasks
 
@@ -192,6 +193,22 @@ healer test
 
 Rerun the same `healer proxy` command to check the entire task. In this example the policy tool should return **within 48 hours of payment**, and the answer should agree. A replay checks the next decision without running tools. Only the full agent run tests the result a customer sees.
 
+## Verify a repair on complete tasks
+
+Use `--verify-tasks` to require business checks before `apply`. In the [order example](examples/verified-repair/README.md), the worker checks both the number of submissions and the actual order IDs in SQLite.
+
+```sh
+pnpm exec healer heal submit --recorded --max-calls 40 --verify-tasks tasks.jsonl -- node orders.ts
+```
+
+Use a specific case and the [same task format as `run`](#run-complete-tasks). Include its `source.task_id` or, if absent, the case ID. The first candidate to clear three fresh decision trials, history and any holdouts runs the worker **once per task**. The worker gets only `task_id` and `input` on stdin. Return `actual` from independent evidence. Verification tasks never enter diagnosis or trigger a retry.
+
+- Use an instrumented Chat Completions client or the Pi extension with the supplied `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `HEALER_MODEL`. Each gateway turn must match the messages and tools in an SDK recording. The edit must appear in a completed turn for the target agent and task. Native `codex-text` replay is unsupported here.
+- Each task gets a temporary working directory and `HEALER_ROOT` with the candidate, active instructions, configuration and an empty recording database. Put fixtures there at startup. Resolve imports relative to the worker file. **Use trusted test code only.** Processes and custom evaluators can still access other files, credentials and remote services. Use test accounts and disposable data.
+- `--max-calls` covers diagnosis, replay and gateway requests together. Budget at least one extra call for the target and allow for all other turns. Direct external requests bypass this limit. `--timeout-ms` bounds each worker. Omit `--verify-tasks` to keep the existing decision-only flow and call count.
+- `--json` reports `data.verification` with `target`, `loaded`, `trials` and `calls` when the worker stage runs. Exit `0` requires a verified patch and every task passing. Exit `1` means no approved patch, including a failure that no longer reproduces. Exit `2` indicates an input or execution error. Missing evidence fails its check.
+- Review the diff, then run `healer apply`. It rechecks the approval, workspace, task file, optional `--evaluator` and direct worker script (for example `node file.mjs` or `python3 file.py`) without repeating business actions. Imported dependencies, environment variables and external state can change independently. Rerun verification after changes. Older approvals require a fresh `heal`.
+
 ## Connect your own agent
 
 Run these commands in the project where you installed the CLI. Replace `python3 my_agent.py` with its launch command. The proxy sends requests to the selected live backend and can incur charges. Use a test environment because the agent can still run real tools.
@@ -244,7 +261,7 @@ The wrapper records non-streaming Chat Completions through `await`, `.withRespon
 Use Python 3.10+. Add the [Python SDK](https://pypi.org/project/agent-healer/) to your uv project and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
 
 ```sh
-uv add "agent-healer==0.5.0"
+uv add "agent-healer==0.6.0"
 ```
 
 ```python
@@ -345,6 +362,7 @@ Copy the [example workflow](examples/agent-checks.yml) to `.github/workflows/age
 | `healer test --smoke` | Run the smoke tier. Automatic selection takes up to two cases per group and fifteen overall. |
 | `healer test delivery --repeat 3` | Require three independent live passes, with fresh semantic grading on each trial. |
 | `healer heal [case_id]` | Try to repair a single reproducible failure. `--recorded` uses local recordings for the baseline and still runs live verification. |
+| `healer heal <case_id> --verify-tasks tasks.jsonl -- <command>` | Require the candidate to be loaded by the agent and all specified tasks to pass before approval. Supports `--evaluator`, `--timeout-ms` and `--json`. |
 | `healer apply` | Write the latest verified change after checking for stale inputs. Git commits remain manual. |
 | `healer calibrate delivery --flip -m "correction"` | Replace a case only if the new check flips the recorded verdict. Safety and budget failures cannot be overridden this way. |
 
@@ -377,6 +395,7 @@ Use explicit checks such as `--must-call read --args VERSION --before edit`, `--
 | Run | Result |
 | --- | --- |
 | [Two-model evaluation](docs/validation-paired.md) | After correcting the retail grader, **31/38** live trials met their business requirements and **28/38** passed both decision and business checks. Separately ran 240 airline tool trials and audited five historical telecom traces. [Offline tests](test/paired.test.mjs) |
+| [v0.6.0 repair verification](docs/validation-v0.6.0.md) | On 12 offline controls, task verification blocked **5** additional bad approvals and preserved all **4** good repairs. Three live agents passed **15/30** tasks before repair and **30/30** during verification. A separate faulty dispatcher failed on a cancelled job. [Offline evidence](test/repair-evidence.test.mjs) |
 | [v0.5.0 project runs](docs/validation-v0.5.0.md) | Across six projects, **27/27** selected decisions passed and **22/27** trials met their business requirements. The [offline test](test/validation.test.mjs) reproduces a simulated deletion after rejection and a package version masked as an email address. |
 | [Backend tests](test/backend.test.mjs) | With an empty executable search path, checked offline recording, a local Chat Completions endpoint, function calls, evidence grading, repair and failure handling. |
 | [Initial evaluation](docs/validation-v0.1.1.md) | 17 complete tasks and 3 isolated node scenarios passed across six groups, including Pi, LangChain, a TypeScript order agent and PydanticAI. [Run evidence](docs/verification-v0.1.1.json) |

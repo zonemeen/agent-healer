@@ -15,6 +15,13 @@ import {
 import { runCase } from "./judge.js";
 import type { Case, Inference, Result } from "./protocol.js";
 import { clean, scrub } from "./privacy.js";
+import {
+  checkInputs,
+  prepareVerification,
+  type TaskVerification,
+  type VerifiedInputs,
+  type VerifyOptions,
+} from "./verify.js";
 
 export async function batch<T, R>(items: T[], worker: (item: T) => Promise<R>) {
   const results: R[] = [];
@@ -46,7 +53,8 @@ type Attempt = {
 export interface Report {
   status: "verified" | "rejected" | "harness" | "no-failure";
   target?: string;
-  scope: "decision";
+  scope: "decision" | "decision+tasks";
+  verification?: TaskVerification;
   budget: { minimum: number; controls: number; rubric_cases: number; retry_minimum: number };
   context?: "slice" | "restored";
   reproduction?: Result;
@@ -59,7 +67,7 @@ export interface Report {
   diff?: string;
 }
 // Bump when verification rules change. Old approvals must be rechecked, not migrated.
-const verificationVersion = 5;
+const verificationVersion = 6;
 interface Pending {
   version: number;
   run: string;
@@ -68,6 +76,7 @@ interface Pending {
   doctor: Prescription;
   change: Change;
   report: Report;
+  files?: VerifiedInputs;
 }
 function previouslyPassed(store: Store, c: Case) {
   return store.get(passedKey(c)) || store.get("passed:" + digest(c));
@@ -89,6 +98,7 @@ export async function heal(
   model: Inference,
   targetId?: string,
   recorded = false,
+  options?: VerifyOptions,
 ): Promise<Report> {
   const run = randomUUID();
   store.set("pending", null);
@@ -99,7 +109,10 @@ export async function heal(
   const cases = all.filter((c) => c.tier !== "holdout");
   if (!cases.length || holdout.some((c) => c.id === targetId))
     throw new Error("Holdout cases can only verify a candidate. Choose a development case.");
-  if (targetId && !cases.some((c) => c.id === targetId)) throw new Error("Unknown case: " + targetId);
+  const selected = cases.find((c) => c.id === targetId);
+  if (targetId && !selected) throw new Error("Unknown case: " + targetId);
+  if (options && !selected) throw new Error("--verify-tasks requires a case ID.");
+  const verify = options && selected ? await prepareVerification(store, selected, all, options) : undefined;
   checkReplay(model, all);
   // Resolve once for all verification stages. Use saved cases for history keys.
   const inputs = new Map(all.map((c) => [c, replayRequest(store, c)]));
@@ -120,7 +133,7 @@ export async function heal(
   }
   checkHoldouts();
   const controls = recorded ? 1 : cases.length;
-  const retry_minimum = 1 + 3 + all.length - 1;
+  const retry_minimum = 1 + 3 + all.length - 1 + (verify ? 1 : 0);
   const rubric_cases = all.filter((c) => c.checks.rubric?.length).length;
   const minimum = controls + retry_minimum;
   const budget = { minimum, controls, rubric_cases, retry_minimum };
@@ -239,23 +252,33 @@ export async function heal(
       report.holdout = await batch(holdout, (c) => live(c, patch));
       if (report.holdout.some((result) => !result.pass)) return report;
     }
-    if (hash !== stateHash(store, store.cases(), model.identity) || run !== store.get("active"))
-      throw new Error("Inputs changed during validation. Run heal again.");
+    const checkState = () => {
+      if (hash !== stateHash(store, store.cases(), model.identity) || run !== store.get("active"))
+        throw new Error("Inputs changed during validation. Run heal again.");
+    };
+    checkState();
+    // Like a holdout, business tasks run only on the final candidate, never during retries.
+    if (verify) {
+      report.scope = "decision+tasks";
+      report.verification = await verify.run(model, patch);
+      if (!report.verification.loaded || report.verification.trials.some((t) => !t.pass)) return report;
+      checkState();
+    }
     report.status = "verified";
     report.after = [...attempt.trials.filter((_, i) => i % 3 === 0), ...checks];
     report.remaining = checks.filter((r) => !r.pass).map((r) => r.id);
     checkProtection(store, all, report.remaining);
     report.diff = clean(prettyDiff(patch), store.root);
-    const pending: Pending = {
+    const approval = {
       version: verificationVersion,
       run,
-      hash,
+      files: verify?.files,
       target: target.id,
       doctor,
       change: patch,
       report,
     };
-    store.set("pending", pending);
+    store.set("pending", { ...approval, hash: digest([hash, approval]) });
     return report;
   }
   return report;
@@ -273,8 +296,10 @@ export function apply(store: Store, model?: Inference) {
     throw new Error("No verified patch. Run healer heal first.");
   const cases = store.cases();
   const target = cases.find((c) => c.id === verified.target);
-  if (!target || verified.hash !== stateHash(store, cases, model?.identity))
+  const { hash, ...approval } = verified;
+  if (!target || hash !== digest([stateHash(store, cases, model?.identity), approval]))
     throw new Error("Inputs changed after verification. Run healer heal again.");
+  if (verified.files) checkInputs(verified.files);
   checkProtection(store, cases, verified.report.remaining);
   const expected = propose(store, target, verified.doctor);
   if (digest(expected) !== digest(verified.change))

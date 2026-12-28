@@ -373,3 +373,96 @@ test("live repeats measure independent trials, preserve explicit costs and compa
   const saved = readFileSync(join(root, "fixture-small.json"), "utf8");
   assert.doesNotMatch(saved, /pending|READY|Report status|credential|127\.0\.0\.1/);
 });
+
+test("heal --verify-tasks relays the actual SDK request, enforces task checks, and applies without rerunning", async (t) => {
+  const rule = "When reporting status, include its exact label.";
+  const { root, run, report, save, sent } = await setup(t, (body) => {
+    if (body.response_format) return json(plan("prompt", { rule }));
+    return completion(
+      body.messages.some((m) => m.role === "system" && m.content.includes(rule)) ? "READY" : "pending",
+    );
+  });
+  await save({ task_id: "ticket", response: { content: "pending", calls: [] } }, 1);
+  const tasks = join(root, "tasks.jsonl");
+  const row = { task_id: "ticket", input: "private-worker-input", expected: { state: "READY" } };
+  writeFileSync(tasks, JSON.stringify(row));
+  writeFileSync(
+    join(root, "worker.mjs"),
+    `
+    import {wrapOpenAI} from "${sdk}";
+    import {readFileSync} from "node:fs";
+    const task=JSON.parse(readFileSync(0,"utf8"));
+    const env=process.env;
+    if (env.HEALER_OPENAI_API_KEY || env.CODEX_API_KEY || env.HEALER_PROXY_KEY ||
+        task.expected || env.HEALER_MODEL !== "fixture-small") process.exit(4);
+    const api={async create(r) {
+      const payload=env.STRIP ? {messages:r.messages.filter(m=>m.role!=="system")} : r;
+      const res=await fetch(env.OPENAI_BASE_URL+"/chat/completions",{
+        method:"POST",headers:{authorization:"Bearer "+env.OPENAI_API_KEY},body:JSON.stringify(payload)
+      });
+      if(env.SWALLOW) await fetch(env.OPENAI_BASE_URL+"/chat/completions",{
+        method:"POST",headers:{authorization:"Bearer "+env.OPENAI_API_KEY},body:JSON.stringify(payload)
+      });
+      if(!res.ok) process.exit(7);
+      return await res.json();
+    }};
+    if(env.LATE) await api.create({messages:[{role:"user",content:task.input}]});
+    if(!env.SKIP) wrapOpenAI({chat:{completions:api}});
+    const value=await api.create({messages:[{role:"user",content:task.input}]});
+    console.log(JSON.stringify({actual:{state:env.SKIP || env.STRIP ? "READY" : value.choices[0].message.content}}));
+  `,
+  );
+  const args = ["heal", "status", "--verify-tasks", "tasks.jsonl", "--recorded", "--json"];
+  const command = ["--", process.execPath, "worker.mjs"];
+  for (const invalid of [
+    args,
+    ["heal", "status", ...command],
+    ["heal", "--verify-tasks", "tasks.jsonl", ...command],
+    ["test", "status", "--verify-tasks", "tasks.jsonl", ...command],
+    ["heal", "status", "--timeout-ms", "2"],
+  ])
+    await run(invalid, 2);
+  await run([...args, "--max-calls", "5", ...command], 2);
+  assert.equal(sent.length, 0);
+  const once = async (code, env) => {
+    const budget = env.LATE ? 7 : 6;
+    const r = await run([...args, "--max-calls", String(budget), ...command], code, env);
+    assert.doesNotMatch(r.stdout, /private-worker-input|private-target|worker.mjs/);
+    const { data, stats } = JSON.parse(r.stdout);
+    assert.equal(stats.calls, budget);
+    assert.equal(data.verification.target, "ticket");
+    return data;
+  };
+  for (const env of [{ SKIP: "1" }, { STRIP: "1" }, { LATE: "1" }]) {
+    const skipped = await once(1, env);
+    assert.equal(skipped.verification.loaded, false);
+    assert.equal(skipped.verification.trials[0].pass, true);
+    assert.equal(skipped.diff, undefined);
+    await run(["apply"], 2);
+  }
+  const swallowed = await run([...args, "--max-calls", "6", ...command], 2, { SWALLOW: "1" });
+  assert.match(swallowed.stderr, /verification model call failed/);
+  await run(["apply"], 2);
+  writeFileSync(tasks, JSON.stringify({ ...row, expected: { state: "private-target" } }));
+  const failed = await run([...args.filter((v) => v !== "--json"), ...command], 1);
+  assert.match(failed.stdout, /FAIL ticket · state/);
+  assert.doesNotMatch(failed.stdout, /private-target|run healer apply/);
+  await run(["apply"], 2);
+  writeFileSync(tasks, JSON.stringify(row));
+  const ready = await once(0, { CODEX_API_KEY: ambient, HEALER_PROXY_KEY: ambient });
+  assert.equal(ready.verification.loaded, true);
+  assert.equal(ready.status, "verified");
+  assert.equal(ready.scope, "decision+tasks");
+  assert.equal(existsSync(join(root, ".eval/rules/checker.md")), false);
+  const applied = await report(["apply"]);
+  assert.equal(readFileSync(join(root, applied.data.file), "utf8").trim(), rule);
+  assert.equal(sent.length, 37);
+  // The recorded miss is now fixed. No worker runs and the old approval is spent.
+  const noFailure = JSON.parse((await run([...args, ...command], 1)).stdout);
+  assert.equal(noFailure.data.status, "no-failure");
+  assert.equal(noFailure.data.verification, undefined);
+  assert.equal(noFailure.stats.calls, 1);
+  assert.equal((await report(["heal", "status", "--recorded"])).data.status, "no-failure");
+  await run(["apply"], 2);
+  assert.equal(sent.length, 39);
+});

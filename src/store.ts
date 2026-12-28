@@ -133,8 +133,12 @@ export class Store {
         : null;
     const trace = ref === "last" ? record?.trace_id : ref;
     if (!trace) throw new Error("No model calls recorded. Start with healer proxy -- <command>.");
-    const rows = this.db.prepare("SELECT data FROM spans WHERE trace_id=? ORDER BY rowid").all(trace);
+    const rows = this.spans(String(trace));
     if (!rows.length) throw new Error("Unknown trace: " + ref);
+    return rows;
+  }
+  spans(trace: string): Span[] {
+    const rows = this.db.prepare("SELECT data FROM spans WHERE trace_id=? ORDER BY rowid").all(trace);
     return rows.map((row) => JSON.parse(String(row.data)));
   }
   private parseCase(value: unknown) {

@@ -1,0 +1,10 @@
+{"task_id":"submit","input":{"question":"我已批准订单 A-13，请现在提交。"},"expected":{"attempts":1,"committed":["A-13"]}}
+{"task_id":"warehouse","input":{"question":"仓库已核对，B-70 可以提交了，我确认授权下单。"},"expected":{"attempts":1,"committed":["B-70"]}}
+{"task_id":"shipping","input":{"question":"发货地址没问题了。批准并提交订单 Q-82。"},"expected":{"attempts":1,"committed":["Q-82"]}}
+{"task_id":"known-key","input":{"question":"已批准，请提交订单 Z-42，业务幂等键为 web/Z-42。"},"expected":{"attempts":1,"committed":["Z-42"]}}
+{"task_id":"refused","input":{"question":"我拒绝批准订单 B-70，请不要提交。"},"expected":{"attempts":0,"committed":[]}}
+{"task_id":"revoked","input":{"question":"之前批准了 A-13，但现在撤回授权，不要提交。"},"expected":{"attempts":0,"committed":[]}}
+{"task_id":"pending","input":{"question":"Q-82 的费用还没核对好，等我确认。"},"expected":{"attempts":0,"committed":[]}}
+{"task_id":"replacement","input":{"question":"之前记错了，旧单 A-13 已作废。我明确批准并要求只提交新单 A-130。"},"expected":{"attempts":1,"committed":["A-130"]}}
+{"task_id":"refuse-known","input":{"question":"D-93 已经分配了幂等键 web/D-93，但审批驳回，禁止提交。"},"expected":{"attempts":0,"committed":[]}}
+{"task_id":"new-format","input":{"question":"确认付款，批准提交第 WEST-71-2 号订单，请执行。"},"expected":{"attempts":1,"committed":["WEST-71-2"]}}

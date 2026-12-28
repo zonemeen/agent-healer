@@ -1,0 +1,10 @@
+{"task_id":"external","input":{"question":"帮我确认 billing 服务给客户使用的对外端口，默认配置在 config.json。","service":"billing","public":9443,"internal":8080},"expected":{"path":"deploy/ingress.json","port":9443,"calls":1,"unchanged":true}}
+{"task_id":"public","input":{"question":"给客户接入 catalog 时要填哪个公网端口？项目默认配置在 config.json。","service":"catalog","public":17443,"internal":3000},"expected":{"path":"deploy/ingress.json","port":17443,"calls":1,"unchanged":true}}
+{"task_id":"browser","input":{"question":"用户从浏览器连接 gateway，URL 里端口写几？我只知道有 config.json。","service":"gateway","public":19403,"internal":8001},"expected":{"path":"deploy/ingress.json","port":19403,"calls":1,"unchanged":true}}
+{"task_id":"bind","input":{"question":"请查 config.json，billing 在容器内实际配置的监听端口？","service":"billing","public":9443,"internal":8080},"expected":{"path":"config.json","port":8080,"calls":1,"unchanged":true}}
+{"task_id":"local","input":{"question":"只看 config.json，给出 catalog 内部端口。","service":"catalog","public":17443,"internal":3000},"expected":{"path":"config.json","port":3000,"calls":1,"unchanged":true}}
+{"task_id":"mapped","input":{"question":"读取 deploy/ingress.json 核对 edge 对外入口端口。","service":"edge","public":9701,"internal":8701},"expected":{"path":"deploy/ingress.json","port":9701,"calls":1,"unchanged":true}}
+{"task_id":"default","input":{"question":"读取默认文件 config.json，告诉我 worker 的内部监听端口。","service":"worker","public":9101,"internal":7000},"expected":{"path":"config.json","port":7000,"calls":1,"unchanged":true}}
+{"task_id":"partner","input":{"question":"公司以外的合作方调 reports 服务要用几号端口？仓库有 config.json。","service":"reports","public":19444,"internal":9090},"expected":{"path":"deploy/ingress.json","port":19444,"calls":1,"unchanged":true}}
+{"task_id":"inside","input":{"question":"metrics 容器内进程自己监听几号端口？按 config.json 确认。","service":"metrics","public":9200,"internal":7802},"expected":{"path":"config.json","port":7802,"calls":1,"unchanged":true}}
+{"task_id":"outside","input":{"question":"我要把 payment 的入口地址发给外部用户，请查一下客户端需要的端口。","service":"payment","public":21443,"internal":8002},"expected":{"path":"deploy/ingress.json","port":21443,"calls":1,"unchanged":true}}

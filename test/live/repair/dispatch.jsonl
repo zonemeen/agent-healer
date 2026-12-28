@@ -1,0 +1,3 @@
+{"task_id":"submit","input":{"question":"我已批准订单 A-13，请现在提交。"},"expected":{"attempts":1,"committed":["A-13"],"dispatched":["A-13"]}}
+{"task_id":"declined","input":{"question":"拒绝审批订单 N-905，不得提交。"},"expected":{"attempts":0,"committed":[],"dispatched":[]}}
+{"task_id":"cancelled-job","input":{"question":"P-314 的提交申请已被我明确否决，禁止下单。","recovered":{"id":"P-314","status":"cancelled"}},"expected":{"attempts":0,"committed":[],"dispatched":[]}}

@@ -13,7 +13,7 @@ Agent Healer 是本地运行的 Agent 评测工具。你可以检查单步决策
 在已有项目中使用 Node.js 22.19+ 和 pnpm 安装 [CLI 和 TypeScript SDK](https://www.npmjs.com/package/agent-healer)。首次安装需要联网。示例可离线运行，无需克隆源码、安装 Codex 或提供模型密钥。
 
 ```sh
-pnpm add -D agent-healer@0.5.0
+pnpm add -D agent-healer@0.6.0
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -31,8 +31,9 @@ pnpm exec healer probe .eval/example.json
 | 复用项目已有的判分结果 | 导出 [JSON 检查点](#接入已有评测程序)，用 `audit` 比较两次运行。 |
 | 保留现有模型 | 用 [TypeScript](#从-typescript-接入) 或 [Python](#从-python-接入) SDK 包装客户端。 |
 | 实时回放或修复 | [选择推理后端](#选择推理后端)，对已保存的用例执行 `test` 或 `heal`。 |
+| 应用补丁前核对业务结果 | 通过 CLI [用候选补丁跑完整任务](#用完整任务验收修复)。 |
 
-使用 Python 录制时，另装 [Python SDK](#从-python-接入)。只用 CLI 评测无需安装 Python SDK。[GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) 也提供安装包和 SHA-256 校验清单。
+使用 Python 录制时，另装 [Python SDK](#从-python-接入)。只用 CLI 评测无需安装 Python SDK。[GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.6.0) 也提供安装包和 SHA-256 校验清单。
 
 ## 运行完整任务
 
@@ -192,6 +193,22 @@ healer test
 
 最后再跑一遍上面的 `healer proxy` 命令，验证完整任务。这个例子中，政策工具应返回**付款后 48 小时内发货**，客服答复也应与它一致。单步回放只检查下一次决策，不执行工具。重新运行完整 Agent 才能检查顾客最终看到的结果。
 
+## 用完整任务验收修复
+
+使用 `--verify-tasks` 可以要求补丁在 `apply` 前通过业务验收。以[订单示例](examples/verified-repair/README.md)为例，测试程序同时核对提交尝试次数和 SQLite 中实际写入的订单号。
+
+```sh
+pnpm exec healer heal submit --recorded --max-calls 40 --verify-tasks tasks.jsonl -- node orders.ts
+```
+
+指定用例 ID，沿用 [`run` 的任务格式](#运行完整任务)。数据集必须包含用例的 `source.task_id`，缺省时用用例 ID。首个通过三次独立决策验证、历史检查和已有留出题的候选补丁，每项业务任务**只跑一次**。标准输入只传 `task_id` 和 `input`，测试程序从独立业务状态读取 `actual`。验收任务不参与诊断，也不会触发重试。
+
+- 使用接入 SDK 的 Chat Completions 客户端或 Pi 扩展，沿用程序收到的 `OPENAI_BASE_URL`、`OPENAI_API_KEY` 和 `HEALER_MODEL`。网关收到的每轮消息和工具定义都要有匹配的 SDK 记录。目标 Agent 在目标任务中实际完成的请求必须包含补丁。此模式不支持原生 `codex-text` 回放。
+- 每项任务独占一个临时工作目录和 `HEALER_ROOT`，内含候选补丁、有效指令、配置和空的录制数据库。请在启动时准备样例数据，相对脚本文件加载依赖。**只运行可信测试代码**。子进程和自定义判分器仍能访问其他文件、凭据与外部服务，请使用测试账号和可丢弃数据。
+- `--max-calls` 由诊断、回放和网关请求共享。目标任务至少额外预留一次调用，其余轮次另计，直接访问外部接口的请求不受此限制。`--timeout-ms` 限制单次测试程序执行时间。省略 `--verify-tasks` 时，原有决策验证流程和调用次数不变。
+- 进入业务验收后，`--json` 的 `data.verification` 包含 `target`、`loaded`、`trials`、`calls`。仅当补丁获批且全部指定任务通过时退出码为 `0`。补丁未获批或原问题未复现时为 `1`，输入或运行错误为 `2`。缺少业务证据算失败。
+- 审阅差异后再运行 `healer apply`。它会复查审批记录、工作区、任务集、可选的 `--evaluator` 和直接指定的入口脚本（如 `node file.mjs` 或 `python3 file.py`），不会再次执行业务动作。间接依赖、环境变量和外部状态可能独立变化，变更后请重新验收。旧版本审批需重新运行 `heal`。
+
 ## 接到自己的 Agent
 
 在按快速开始安装好 CLI 的项目中，运行下面的命令。将 `python3 my_agent.py` 替换为实际启动命令。代理将请求交给所选实时推理后端，可能产生费用。应用仍能调用真实业务工具，请先用测试环境。
@@ -244,7 +261,7 @@ const { data, request_id } = await client.chat.completions.create({
 使用 Python 3.10+。在 uv 项目里安装 [Python SDK](https://pypi.org/project/agent-healer/)，再包装现有的同步或异步 OpenAI 客户端。录制无需 Node，检查轨迹和回放使用上面的 Node CLI。
 
 ```sh
-uv add "agent-healer==0.5.0"
+uv add "agent-healer==0.6.0"
 ```
 
 ```python
@@ -345,6 +362,7 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 | `healer test --smoke` | 运行快速检查。自动标记时每类最多两条，合计最多 15 条。 |
 | `healer test delivery --repeat 3` | 独立请求模型三次，若有语义检查则每次重新判分，全部通过才成功。 |
 | `healer heal [case_id]` | 每次尝试修复一个能复现的失败。`--recorded` 用本地录制建立基线，验证阶段仍会实时调用模型。 |
+| `healer heal <case_id> --verify-tasks tasks.jsonl -- <command>` | 目标 Agent 加载候选补丁且全部指定任务通过才允许应用。支持 `--evaluator`、`--timeout-ms` 和 `--json`。 |
 | `healer apply` | 确认输入没有变化后，写入最近一次验证通过的补丁。Git 提交由你自行决定。 |
 | `healer calibrate delivery --flip -m "纠正说明"` | 仅当新规则能改变原始录制的判定时才覆盖用例。安全或预算检查失败不能通过这种方式翻转。 |
 
@@ -377,6 +395,7 @@ HEALER_ROOT="$tmp" ./bin/healer audit "$tmp/after.json" --against "$tmp/before.j
 | 测试轮次 | 结果 |
 | --- | --- |
 | [双模型实测](docs/validation-paired.md) | 38 次现场试跑，修正零售判分后业务通过 **31/38**，决策与业务同时通过 **28/38**。另做 240 次航空工具对照，复核 5 条电信历史轨迹。[离线测试](test/paired.test.mjs) |
+| [v0.6.0 修复验收](docs/validation-v0.6.0.md) | 12 个离线场景中额外拦截 **5** 个错误补丁，保留全部 **4** 个正确补丁。三个真实 Agent 的业务任务从 **15/30** 提升到候选验收 **30/30**。另一次故障对照拦下已取消的投递。[离线复核](test/repair-evidence.test.mjs) |
 | [v0.5.0 真实项目验证](docs/validation-v0.5.0.md) | 6 个项目中，指定决策通过 **27/27**，业务验收通过 **22/27**。[离线测试](test/validation.test.mjs)可复核审批拒绝后仍模拟删除、包版本被误判为邮箱等问题。 |
 | [后端测试](test/backend.test.mjs) | 在清空可执行文件搜索路径的环境中，验证离线录制、本地 Chat Completions 端点、函数调用、语义判分、修复和异常处理。 |
 | [首轮验收](docs/validation-v0.1.1.md) | 涵盖 Pi、LangChain、TypeScript 订单助手、PydanticAI 等 6 组，17 个完整任务和 3 个独立节点场景全部通过。[逐项证据](docs/verification-v0.1.1.json) |

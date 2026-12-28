@@ -127,7 +127,7 @@ function retryOwner(span: Span, byId: Map<string, Span>) {
 }
 
 // Sum model usage, but measure elapsed wall time so concurrent calls don't double count.
-function traceCheck(store: Store, c: Case, spans: Span[]) {
+export function traceCheck(store: Store, c: Pick<Case, "checks">, spans: Span[]) {
   const turns = spans.filter((t) => t.kind === "llm");
   const steps = turns.length;
   const tokens = turns.reduce((sum, t) => sum + (t.response?.tokens ?? t.response?.output_tokens ?? 0), 0);

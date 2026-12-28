@@ -9,7 +9,7 @@ For deterministic checks, set `HEALER_BACKEND=offline` when running the CLI. The
 Install the recorder from [PyPI](https://pypi.org/project/agent-healer/) in your virtual environment. Keep the OpenAI client and provider settings you already use.
 
 ```sh
-uv pip install "agent-healer==0.5.0"
+uv pip install "agent-healer==0.6.0"
 ```
 
 ```python
@@ -22,9 +22,11 @@ Make a non-streaming `client.chat.completions.create(...)` call as usual. Sync a
 
 Run `healer trace last` in the same directory or set `HEALER_ROOT` to a shared test directory. Raw requests and replies may be stored in `.eval/local.db`. Keep the database private and use test data. The recorder never submits your traces to a hosted evaluation dashboard.
 
+For [repair verification](https://github.com/zonemeen/agent-healer/blob/v0.6.0/README.md#verify-a-repair-on-complete-tasks), use an instrumented Chat Completions client with the local endpoint and model supplied by the CLI. Run only trusted workers against disposable test data.
+
 ## Run a complete Python task
 
-Install the Node CLI in your project with `pnpm add -D agent-healer@0.5.0`. It can run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
+Install the Node CLI in your project with `pnpm add -D agent-healer@0.6.0`. It can run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
 
 ```json
 {"task_id":"packing","input":{"boxes":3,"each":9},"expected":{"units":27}}

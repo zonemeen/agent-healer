@@ -103,7 +103,14 @@ function respond(res: ServerResponse, d: Decision, stream: boolean, model: strin
 export async function listen(
   store: Store,
   model: Inference,
-  options: { agent: string; record: boolean; port: number; key?: string; singleTask?: boolean },
+  options: {
+    agent: string;
+    record: boolean;
+    port: number;
+    key?: string;
+    singleTask?: boolean;
+    onTurn?: (input: Request, result?: Decision) => void;
+  },
 ) {
   const key = options.key || randomUUID();
   const trace_id = randomUUID(),
@@ -144,6 +151,7 @@ export async function listen(
       try {
         result = await decide(model, body);
       } finally {
+        options.onTurn?.(input, result);
         if (options.record) {
           const span_id = randomUUID();
           const recorded = store.record({
@@ -176,7 +184,22 @@ export async function listen(
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Local server failed to bind");
   const url = "http://127.0.0.1:" + address.port + "/v1";
-  return { url, key, trace_id, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+  const env = {
+    OPENAI_BASE_URL: url,
+    OPENAI_API_KEY: key,
+    HEALER_MODEL: model.modelName ?? store.config.model,
+    HEALER_TRACE_ID: trace_id,
+    HEALER_ROOT: store.root,
+    HEALER_AGENT_ID: agent_id,
+    HEALER_PROXY_RECORD: options.record ? "1" : "0",
+  };
+  return {
+    url,
+    key,
+    trace_id,
+    env,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
 }
 export async function proxy(
   store: Store,
@@ -193,16 +216,7 @@ export async function proxy(
     singleTask: command.length > 0,
     key: process.env.HEALER_PROXY_KEY,
   });
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    OPENAI_BASE_URL: local.url,
-    OPENAI_API_KEY: local.key,
-    HEALER_MODEL: model.modelName ?? store.config.model,
-    HEALER_TRACE_ID: local.trace_id,
-    HEALER_ROOT: store.root,
-    HEALER_AGENT_ID: agent,
-    HEALER_PROXY_RECORD: record ? "1" : "0",
-  };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...local.env };
   delete env.HEALER_OPENAI_API_KEY;
   try {
     if (!command.length) {

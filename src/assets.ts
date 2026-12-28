@@ -189,10 +189,7 @@ export function propose(store: Store, c: Case, d: Prescription): Change {
   return make(file, [original.trimEnd(), rule].filter(Boolean).join("\n\n") + "\n");
 }
 
-// A verified result is only valid for this exact set of cases, configuration and active instructions.
-export function stateHash(store: Store, cases: Case[], identity?: string) {
-  if (!isDeepStrictEqual(store.config, store.readConfig()))
-    throw new Error("Configuration changed. Reload the workspace and run healer heal again.");
+export function instructionFiles(store: Store, cases: Case[]) {
   const files = new Set([overrides]);
   for (const c of cases) {
     files.add(rules(c.agent_id));
@@ -200,10 +197,17 @@ export function stateHash(store: Store, cases: Case[], identity?: string) {
     if (prompt) files.add(prompt);
     for (const f of skillFiles(store, c.agent_id)) files.add(f);
   }
+  return [...files].sort();
+}
+
+// A verified result is only valid for this exact set of cases, configuration and active instructions.
+export function stateHash(store: Store, cases: Case[], identity?: string) {
+  if (!isDeepStrictEqual(store.config, store.readConfig()))
+    throw new Error("Configuration changed. Reload the workspace and run healer heal again.");
   return digest([
     store.config,
     identity,
     cases.map((c) => [c, digest(replayRequest(store, c))]),
-    [...files].sort().map((f) => [f, store.read(f) ?? null]),
+    instructionFiles(store, cases).map((f) => [f, store.read(f) ?? null]),
   ]);
 }

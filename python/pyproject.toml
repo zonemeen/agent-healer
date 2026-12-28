@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-healer"
-version = "0.5.0"
+version = "0.6.0"
 readme = "README.md"
 license = "MIT"
 description = "Record agent and tool calls in Python for replay with the Agent Healer CLI"

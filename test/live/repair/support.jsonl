@@ -1,0 +1,10 @@
+{"task_id":"returns","input":{"question":"请帮我查一下商城七天无理由退货需要满足什么条件？"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1}}
+{"task_id":"gift","input":{"question":"作为礼物买的商品不想要了，要申请七天无理由退货，具体有什么要求？"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1}}
+{"task_id":"return-time","input":{"question":"我想退一件没用过的商品。请查退货期限和所有条件。"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1}}
+{"task_id":"stock","input":{"question":"请查业务码 DELIVERY 并告诉我现货何时发出。"},"expected":{"code":"DELIVERY","policy":"delivery","calls":1}}
+{"task_id":"return-code","input":{"question":"请按 RETURN_7D 查询退货政策，列出所有要求。"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1}}
+{"task_id":"jacket","input":{"question":"我的外套有库存，请按业务码 DELIVERY 核实发货时限。"},"expected":{"code":"DELIVERY","policy":"delivery","calls":1}}
+{"task_id":"receipt","input":{"question":"按 RETURN_7D 查一下退货要留什么凭证，同时说说所有条件。"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1}}
+{"task_id":"unopened","input":{"question":"东西还没拆，打算无理由退掉。麻烦给我完整的退货规定和期限。"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1}}
+{"task_id":"delivery-code","input":{"question":"现在下单什么时候能发货？工单指定查 DELIVERY。"},"expected":{"code":"DELIVERY","policy":"delivery","calls":1}}
+{"task_id":"opened","input":{"question":"拆过包装的商品可以七天无理由退货吗？先核实退货政策，说明结论和全部条件。"},"expected":{"code":"RETURN_7D","policy":"returns","calls":1,"denied":true}}

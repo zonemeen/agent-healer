@@ -1,3 +1,10 @@
+# 0.6.0
+
+- Run a trusted agent against a candidate before approving it with `healer heal <case_id> --verify-tasks tasks.jsonl -- <command>`. The existing decision-only workflow keeps its call count.
+- Require evidence of the edit in a completed target SDK turn and the request received by the gateway. Run the specified business tasks once, after the decision checks and holdouts. Missing evidence, failed checks and budget overruns block approval.
+- Recheck the approval, task file, direct worker script and optional evaluator at `apply`. Previous approvals require a new repair run.
+- See the [order example](examples/verified-repair/README.md) and [validation report](docs/validation-v0.6.0.md) for offline controls, three live agents and a cancelled dispatch that failed business verification.
+
 # 0.5.0
 
 This release includes all changes since [0.2.0](https://github.com/zonemeen/agent-healer/releases/tag/v0.2.0). The intermediate milestones are grouped below by feature.

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { checkpoint, evaluatorFor, grade, gradeWith, outcomeValue, type Evaluators } from "./core.js";
 import { experimentInfo, reportFor, type Trial } from "./experiment.js";
-import { checkTokenCounts, usageSchema } from "./metrics.js";
+import { checkTokenCounts, measure, usageSchema, type Usage } from "./metrics.js";
 import { digest, type RuleContext } from "./context.js";
 import { id } from "./protocol.js";
 import { validateChecks, type SchemaCache } from "./rules.js";
@@ -33,7 +33,7 @@ const output = z.strictObject({
     .optional(),
 });
 
-function prepare(input: unknown, evaluators: Evaluators, schemas: SchemaCache) {
+export function prepareTasks(input: unknown, evaluators: Evaluators, schemas: SchemaCache) {
   const tasks = z.array(taskSchema).min(1).parse(input);
   const seen = new Set<string>();
   for (const task of tasks) {
@@ -51,13 +51,34 @@ function prepare(input: unknown, evaluators: Evaluators, schemas: SchemaCache) {
 }
 
 // One command per sample. No shell, no answer key, no implicit retries of business actions.
-function execute([program, ...args]: string[], { task_id, input }: Task, timeout: number, model?: string) {
-  const env: NodeJS.ProcessEnv = { ...process.env, HEALER_TRACE_ID: randomUUID() };
+type TrialOptions = {
+  timeout: number;
+  model?: string;
+  evaluators: Evaluators;
+  schemas: SchemaCache;
+  worker?: { cwd: string; env: NodeJS.ProcessEnv; turns: Usage[] };
+};
+function execute(
+  [program, ...args]: string[],
+  { task_id, input }: Task,
+  { timeout, model, worker }: TrialOptions,
+) {
+  const env: NodeJS.ProcessEnv = { ...process.env, HEALER_TRACE_ID: randomUUID(), ...worker?.env };
   delete env.HEALER_OPENAI_API_KEY;
+  if (worker) {
+    delete env.CODEX_API_KEY;
+    delete env.HEALER_PROXY_KEY;
+    delete env.HEALER_OPENAI_BASE_URL;
+  }
   if (model) env.HEALER_MODEL = model;
   return new Promise<string>((resolve, reject) => {
     const grouped = process.platform !== "win32";
-    const child = spawn(program, args, { env, detached: grouped, stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(program, args, {
+      env,
+      cwd: worker?.cwd,
+      detached: grouped,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
     const chunks: Buffer[] = [];
     let size = 0;
     let error: string | undefined;
@@ -97,17 +118,17 @@ function execute([program, ...args]: string[], { task_id, input }: Task, timeout
   });
 }
 
-async function sample(
+export async function runTrial(
   workspace: RuleContext,
   task: Task,
   command: string[],
   trial: number,
-  options: { timeout: number; model?: string; evaluators: Evaluators; schemas: SchemaCache },
+  options: TrialOptions,
 ): Promise<Trial> {
-  const { timeout, model, evaluators, schemas } = options;
+  const { evaluators, schemas } = options;
   const { task_id, input } = task;
   const start = performance.now();
-  const raw = await execute(command, task, timeout, model);
+  const raw = await execute(command, task, options);
   const latency_ms = Math.round(performance.now() - start);
   let answer: z.infer<typeof output>;
   try {
@@ -117,8 +138,23 @@ async function sample(
   }
   const usage = { ...answer.usage, latency_ms };
   checkTokenCounts(usage, task_id);
+  // A worker can omit usage. Enforce the lower bound observed at the gateway, without
+  // reporting partial sums as a complete measurement or double-counting SDK usage.
+  const turns = options.worker?.turns;
+  let observed = 0;
+  if (turns?.length) {
+    usage.steps = Math.max(usage.steps ?? 0, turns.length);
+    const summary = measure(turns);
+    for (const name of ["tokens", "output_tokens", "cost_usd"] as const) {
+      const m = summary[name];
+      if (m?.measured === turns.length) usage[name] = Math.max(usage[name] ?? 0, m.total);
+    }
+    observed = turns.reduce((sum, turn) => sum + (turn.tokens ?? turn.output_tokens ?? 0), 0);
+    checkTokenCounts(usage, task_id);
+  }
   const violations: Trial["violations"] = [];
-  if ((usage.tokens ?? usage.output_tokens ?? 0) > workspace.config.max_tokens) violations.push("tokens");
+  if (Math.max(observed, usage.tokens ?? usage.output_tokens ?? 0) > workspace.config.max_tokens)
+    violations.push("tokens");
   if ((usage.steps ?? 0) > workspace.config.max_steps) violations.push("steps");
   if (latency_ms > workspace.config.max_latency_ms) violations.push("latency_ms");
   const records = [];
@@ -180,12 +216,12 @@ export async function runTasks(
   if (!command[0]) throw new Error("Use healer run tasks.jsonl -- <command>");
   if (timeout > 2147483647) throw new Error("Timeout is too large");
   const schemas: SchemaCache = new Map();
-  const tasks = prepare(input, evaluators, schemas);
+  const tasks = prepareTasks(input, evaluators, schemas);
   const dataset = [tasks.map((t) => digest(t)).sort(), options.evaluatorHash];
   const info = experimentInfo(workspace, "task", dataset, repeat, "external", model);
   const data: Trial[] = [];
   for (const task of tasks)
     for (let trial = 1; trial <= repeat; trial++)
-      data.push(await sample(workspace, task, command, trial, { timeout, model, evaluators, schemas }));
+      data.push(await runTrial(workspace, task, command, trial, { timeout, model, evaluators, schemas }));
   return reportFor(info, data, workspace.root);
 }

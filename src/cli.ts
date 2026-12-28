@@ -3,7 +3,7 @@ import { audit, auditLines } from "./audit.js";
 import { doctor } from "./doctor.js";
 import { loadEvaluators, readRows } from "./input.js";
 import { comparisonOptions, usageLines } from "./metrics.js";
-import { compareExperiments, outputFile, type summarize } from "./experiment.js";
+import { compareExperiments, outputFile, type summarize, type Trial } from "./experiment.js";
 import { digest } from "./context.js";
 import { runTasks } from "./runner.js";
 import { probe } from "./probe.js";
@@ -32,6 +32,8 @@ healer audit <checkpoints.json> [--evaluator ./checks.mjs] [--against baseline.j
 healer flag [last|trace_id] -m "complaint" [--id NAME] [--step N] [--agent NAME] [--holdout]
 healer test [case_id] [--recorded] [--smoke] [--repeat N] [--out run.json]
 healer heal [case_id] [--recorded]
+healer heal <case_id> --verify-tasks <tasks.jsonl> [--recorded] [--timeout-ms N]
+  [--evaluator ./checks.mjs] -- <command> [args...]
 healer apply
 healer calibrate <case_id> --flip -m "correction"
 
@@ -47,6 +49,9 @@ Use --json for structured output. --max-calls N caps model requests per command.
 For compare and audit --against, --allow-model-change permits different named models.
 --max-increase accepts tokens, output_tokens, cost_usd, tool_calls, steps or latency_ms (p95).
 run executes your command once per trial. It may call real models or change business state.
+--verify-tasks runs a trusted test worker once per task after decision checks and holdouts.
+Include the source task ID (or case ID). Use the SDK and the provided local Chat Completions
+endpoint. Each task has a temporary cwd and HEALER_ROOT. External actions are not sandboxed.
 --holdout reserves a case for the final check after a candidate passes development cases.
 --recorded grades the captured decision. heal rechecks the target live before proposing a change.
 Live test and heal restore redacted history from matching local recordings when available.
@@ -99,6 +104,18 @@ function resultLine(r: Result) {
     (r.cached ? " (cached)" : "")
   );
 }
+function trialLine(row: Trial & { trace_error?: string }, repeat = 1) {
+  const failed = [
+    ...(row.trace_error ? [row.trace_error] : []),
+    ...row.violations.map((name) => name + " (over limit)"),
+    ...row.outcomes.filter((r) => !r.pass).map((r) => r.name + (r.missing ? " (missing)" : "")),
+    ...row.decisions.filter((r) => !r.pass).map((r) => r.id + " (" + r.stage + ")"),
+  ];
+  return [
+    (row.pass ? "PASS " : "FAIL ") + row.task_id + (repeat > 1 ? " #" + row.trial : ""),
+    ...failed,
+  ].join(" · ");
+}
 export async function main(argv: string[]) {
   const sep = argv.indexOf("--");
   const command = sep < 0 ? [] : argv.slice(sep + 1);
@@ -120,6 +137,7 @@ export async function main(argv: string[]) {
       against: { type: "string" },
       flip: { type: "boolean" },
       "no-record": { type: "boolean" },
+      "verify-tasks": { type: "string" },
       "max-calls": { type: "string" },
       repeat: { type: "string" },
       evaluator: { type: "string" },
@@ -160,7 +178,12 @@ export async function main(argv: string[]) {
     compare: comparison,
     audit: ["evaluator", "save", "holdout", "message", "against", ...(o.against ? comparison : [])],
     test: ["repeat", "recorded", "smoke", "max-calls", "out"],
-    heal: ["max-calls", "recorded"],
+    heal: [
+      "max-calls",
+      "recorded",
+      "verify-tasks",
+      ...(o["verify-tasks"] ? ["timeout-ms", "evaluator"] : []),
+    ],
   };
   if (!Object.hasOwn(allowed, action)) throw new Error("Unknown command. Use healer --help.");
   if (
@@ -168,7 +191,8 @@ export async function main(argv: string[]) {
     extra.length !== (action === "compare" ? 1 : 0) ||
     (o.against !== undefined && (!o.against || o.save !== undefined)) ||
     (action === "audit" && (o.holdout || o.message !== undefined) && !o.save) ||
-    (sep >= 0 && !["proxy", "run"].includes(action)) ||
+    (sep >= 0 && !["proxy", "run"].includes(action) && !o["verify-tasks"]) ||
+    (o["verify-tasks"] !== undefined && (!ref || !o["verify-tasks"] || !command[0])) ||
     (ref !== undefined && ["init", "apply", "proxy", "doctor"].includes(action))
   )
     throw new Error("Unexpected argument. Use healer --help.");
@@ -227,22 +251,7 @@ export async function main(argv: string[]) {
     save?.(report);
     if (o.json) console.log(JSON.stringify(report, null, 2));
     else {
-      for (const row of report.data) {
-        const failed = [
-          ...row.violations.map((name) => name + " (over limit)"),
-          ...row.outcomes.filter((r) => !r.pass).map((r) => r.name + (r.missing ? " (missing)" : "")),
-          ...row.decisions.filter((r) => !r.pass).map((r) => r.id + " (" + r.stage + ")"),
-        ];
-        console.log(
-          clean(
-            [
-              (row.pass ? "PASS " : "FAIL ") + row.task_id + (report.repeat > 1 ? " #" + row.trial : ""),
-              ...failed,
-            ].join(" · "),
-            workspace.root,
-          ),
-        );
-      }
+      for (const row of report.data) console.log(clean(trialLine(row, report.repeat), workspace.root));
       console.log(status(report.data) + " trials passed");
       for (const line of summaryLines(report.summary)) console.log(clean(line, workspace.root));
     }
@@ -465,7 +474,15 @@ export async function main(argv: string[]) {
       return pass ? 0 : 1;
     }
     if (action === "heal") {
-      const report = await heal(store, model, ref, o.recorded);
+      const verify = o["verify-tasks"]
+        ? {
+            tasks: o["verify-tasks"],
+            command,
+            evaluator: o.evaluator,
+            timeout: positive(o["timeout-ms"]),
+          }
+        : undefined;
+      const report = await heal(store, model, ref, o.recorded, verify);
       const lines = ["Baseline " + status(report.baseline), ...report.baseline.map(resultLine)];
       lines.push(
         "Minimum calls for one repair: " +
@@ -478,7 +495,7 @@ export async function main(argv: string[]) {
           report.budget.retry_minimum +
           " more calls.",
       );
-      lines.push("Scope: one model decision. Task outcome not verified.");
+      if (!report.verification) lines.push("Scope: one model decision. Task outcome not verified.");
       if (report.reproduction) lines.push("Live control " + resultLine(report.reproduction));
       for (const a of report.attempts) {
         lines.push("[" + a.route + "] " + a.reason);
@@ -491,6 +508,14 @@ export async function main(argv: string[]) {
         lines.push(
           "Holdout " + status(report.holdout),
           ...report.holdout.filter((r) => !r.pass).map(resultLine),
+        );
+      }
+      if (report.verification) {
+        const { target, loaded, trials, calls } = report.verification;
+        lines.push(
+          (loaded ? "PASS " : "FAIL ") + target + " · " + (loaded ? "patch observed" : "patch not observed"),
+          ...trials.map((row) => trialLine(row)),
+          status(trials) + " verification tasks passed · " + calls + " gateway calls",
         );
       }
       if (report.diff && report.after) {
@@ -519,7 +544,7 @@ export async function main(argv: string[]) {
       } else
         lines.push(report.status === "no-failure" ? "No target failure reproduced." : "No verified patch.");
       print(report, lines);
-      return ["verified", "no-failure"].includes(report.status) ? 0 : 1;
+      return report.status === "verified" || (!verify && report.status === "no-failure") ? 0 : 1;
     }
     const applied = apply(store, model);
     print(applied, ["Applied " + applied.file + " for " + applied.target]);
