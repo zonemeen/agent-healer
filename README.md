@@ -32,7 +32,7 @@ pnpm exec healer probe .eval/example.json
 | Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
 | Replay or repair a decision | [Choose a backend](#choose-a-backend) and run `test` or `heal` on a saved case. |
 
-For Python recording, add the [Python SDK](#connect-from-python). The [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) also includes both packages and their SHA-256 checksums.
+For Python recording, add the [Python SDK](#connect-from-python). The CLI runs without it. The [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) also includes the packages and SHA-256 checksums.
 
 ## Run complete tasks
 
@@ -241,10 +241,10 @@ The wrapper records non-streaming Chat Completions through `await`, `.withRespon
 
 ### Connect from Python
 
-Use Python 3.10+. Add the [Python SDK](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) to your uv project and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
+Use Python 3.10+. Add the [Python SDK](https://pypi.org/project/agent-healer/) to your uv project and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
 
 ```sh
-uv add "agent-healer @ https://github.com/zonemeen/agent-healer/releases/download/v0.5.0/agent_healer-0.5.0-py3-none-any.whl"
+uv add "agent-healer==0.5.0"
 ```
 
 ```python

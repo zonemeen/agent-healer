@@ -6,10 +6,10 @@ For deterministic checks, set `HEALER_BACKEND=offline` when running the CLI. The
 
 ## Record an existing client
 
-Install the recorder from the [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) in your virtual environment. Keep the OpenAI client and provider settings you already use.
+Install the recorder from [PyPI](https://pypi.org/project/agent-healer/) in your virtual environment. Keep the OpenAI client and provider settings you already use.
 
 ```sh
-uv pip install https://github.com/zonemeen/agent-healer/releases/download/v0.5.0/agent_healer-0.5.0-py3-none-any.whl
+uv pip install "agent-healer==0.5.0"
 ```
 
 ```python
