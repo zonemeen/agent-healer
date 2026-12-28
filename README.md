@@ -10,12 +10,10 @@ A customer asks when an order will ship. The support agent calls the right tool,
 
 An agent packs three boxes of nine units and reports 27. Your test passes. Would it catch 28?
 
-Start in the source root of this version with Node.js 22.19+ and pnpm 11.9.0. The initial dependency install may need a network connection. The example runs offline without Codex, a model account or an API key.
+Install the [CLI and TypeScript SDK](https://www.npmjs.com/package/agent-healer) in your project with Node.js 22.19+ and pnpm. The first install needs a network connection. The example runs offline without a source checkout, Codex or a model API key.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-export PATH="$PWD/bin:$PATH"
+pnpm add -D agent-healer@0.5.0
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -34,17 +32,18 @@ pnpm exec healer probe .eval/example.json
 | Keep your current provider | Wrap your client with the [TypeScript](#connect-from-typescript) or [Python](#connect-from-python) SDK. |
 | Replay or repair a decision | [Choose a backend](#choose-a-backend) and run `test` or `heal` on a saved case. |
 
-To install in another project, run `pnpm pack` here, then `pnpm add -D /path/to/agent-healer-0.5.0.tgz` in the target project. Use `pnpm exec healer` there wherever this guide shows `./bin/healer`.
+For Python recording, add the [Python SDK](#connect-from-python). The CLI runs without it. The [GitHub release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) also includes the packages and SHA-256 checksums.
 
 ## Run complete tasks
 
-Run the [order example](examples/fulfillment.py) from the source root using Python 3.10+ and its standard library. It simulates a lost acknowledgement after a submission. The adapter checks the actual number of commits in SQLite separately from the assistant's reply.
+Run the [order example](examples/fulfillment.py) included in the package with Python 3.10+ and its standard library. It simulates a lost acknowledgement after a submission. The adapter checks the actual number of commits in SQLite separately from the assistant's reply.
 
 ```sh
+examples=node_modules/agent-healer/examples
 tmp="$(mktemp -d)"
-./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/before.json" -- python3 examples/fulfillment.py
-./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/after.json" -- python3 examples/fulfillment.py --duplicate
-./bin/healer compare "$tmp/before.json" "$tmp/after.json"
+pnpm exec healer run "$examples/tasks.jsonl" --repeat 3 --out "$tmp/before.json" -- python3 "$examples/fulfillment.py"
+pnpm exec healer run "$examples/tasks.jsonl" --repeat 3 --out "$tmp/after.json" -- python3 "$examples/fulfillment.py" --duplicate
+pnpm exec healer compare "$tmp/before.json" "$tmp/after.json"
 ```
 
 The first version passes 6/6 trials. The second passes 3/6. The last two commands intentionally return `1`. Both versions give the expected answers, but the second submits an approved order twice. The comparison flags `approved/commits`.
@@ -242,10 +241,10 @@ The wrapper records non-streaming Chat Completions through `await`, `.withRespon
 
 ### Connect from Python
 
-Use Python 3.10+. Install the [Python SDK](python/README.md) and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
+Use Python 3.10+. Add the [Python SDK](https://pypi.org/project/agent-healer/) to your uv project and wrap your existing sync or async OpenAI client. Python can record without Node. Use the Node CLI above to inspect traces and replay cases.
 
 ```sh
-uv pip install /path/to/agent-healer/python
+uv add "agent-healer==0.5.0"
 ```
 
 ```python

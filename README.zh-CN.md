@@ -10,12 +10,10 @@ Agent Healer 是本地运行的 Agent 评测工具。你可以检查单步决策
 
 用一个正确答案检查评测规则。3 箱货，每箱 9 件，Agent 回答 27 件。如果它答成 28 件，你的测试能发现吗？
 
-使用 Node.js 22.19+ 和 pnpm 11.9.0，从当前版本源码根目录开始。首次安装依赖可能需要联网。示例可离线运行，无需 Codex、模型账号或密钥。
+在已有项目中使用 Node.js 22.19+ 和 pnpm 安装 [CLI 和 TypeScript SDK](https://www.npmjs.com/package/agent-healer)。首次安装需要联网。示例可离线运行，无需克隆源码、安装 Codex 或提供模型密钥。
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-export PATH="$PWD/bin:$PATH"
+pnpm add -D agent-healer@0.5.0
 pnpm exec healer init --example
 pnpm exec healer audit .eval/example.json
 pnpm exec healer probe .eval/example.json
@@ -34,17 +32,18 @@ pnpm exec healer probe .eval/example.json
 | 保留现有模型 | 用 [TypeScript](#从-typescript-接入) 或 [Python](#从-python-接入) SDK 包装客户端。 |
 | 实时回放或修复 | [选择推理后端](#选择推理后端)，对已保存的用例执行 `test` 或 `heal`。 |
 
-在其他项目中使用时，先在这里执行 `pnpm pack`，再到目标项目运行 `pnpm add -D /path/to/agent-healer-0.5.0.tgz`。本文的 `./bin/healer` 对应安装后的 `pnpm exec healer`。
+使用 Python 录制时，另装 [Python SDK](#从-python-接入)。只用 CLI 评测无需安装 Python SDK。[GitHub Release](https://github.com/zonemeen/agent-healer/releases/tag/v0.5.0) 也提供安装包和 SHA-256 校验清单。
 
 ## 运行完整任务
 
-从源码根目录运行[订单示例](examples/fulfillment.py)，只需 Python 3.10+ 标准库。程序模拟提交后丢失回执，再试一次。验收程序查询 SQLite 的实际提交次数，模型回复和数据库状态分开打分。
+安装包自带[订单示例](examples/fulfillment.py)，运行它只需 Python 3.10+ 标准库。程序模拟提交后丢失回执，再试一次。验收程序查询 SQLite 的实际提交次数，模型回复和数据库状态分开打分。
 
 ```sh
+examples=node_modules/agent-healer/examples
 tmp="$(mktemp -d)"
-./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/before.json" -- python3 examples/fulfillment.py
-./bin/healer run examples/tasks.jsonl --repeat 3 --out "$tmp/after.json" -- python3 examples/fulfillment.py --duplicate
-./bin/healer compare "$tmp/before.json" "$tmp/after.json"
+pnpm exec healer run "$examples/tasks.jsonl" --repeat 3 --out "$tmp/before.json" -- python3 "$examples/fulfillment.py"
+pnpm exec healer run "$examples/tasks.jsonl" --repeat 3 --out "$tmp/after.json" -- python3 "$examples/fulfillment.py" --duplicate
+pnpm exec healer compare "$tmp/before.json" "$tmp/after.json"
 ```
 
 第一版通过 6/6 次，第二版通过 3/6 次。后两条命令预期返回 `1`。第二版的回复仍然正确，但获批订单被提交两次，比较会指出 `approved/commits` 退步。
@@ -242,10 +241,10 @@ const { data, request_id } = await client.chat.completions.create({
 
 ### 从 Python 接入
 
-使用 Python 3.10+。在项目中安装 [Python SDK](python/README.md) 并包装现有的同步或异步 OpenAI 客户端。SDK 只负责录制，检查轨迹和回放使用上面的 Node CLI。
+使用 Python 3.10+。在 uv 项目里安装 [Python SDK](https://pypi.org/project/agent-healer/)，再包装现有的同步或异步 OpenAI 客户端。录制无需 Node，检查轨迹和回放使用上面的 Node CLI。
 
 ```sh
-uv pip install /path/to/agent-healer/python
+uv add "agent-healer==0.5.0"
 ```
 
 ```python

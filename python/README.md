@@ -6,10 +6,10 @@ For deterministic checks, set `HEALER_BACKEND=offline` when running the CLI. The
 
 ## Record an existing client
 
-Install the Python directory from this checkout into your project's virtual environment. Keep the OpenAI client and provider settings you already use.
+Install the recorder from [PyPI](https://pypi.org/project/agent-healer/) in your virtual environment. Keep the OpenAI client and provider settings you already use.
 
 ```sh
-uv pip install /path/to/agent-healer/python
+uv pip install "agent-healer==0.5.0"
 ```
 
 ```python
@@ -24,7 +24,7 @@ Run `healer trace last` in the same directory or set `HEALER_ROOT` to a shared t
 
 ## Run a complete Python task
 
-The Node CLI can also run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
+Install the Node CLI in your project with `pnpm add -D agent-healer@0.5.0`. It can run Python programs directly. The following example needs only the Python standard library. Save this row in `tasks.jsonl`.
 
 ```json
 {"task_id":"packing","input":{"boxes":3,"each":9},"expected":{"units":27}}
@@ -42,9 +42,9 @@ print(json.dumps({"actual": {"units": order["boxes"] * order["each"]}}))
 ```
 
 ```sh
-healer run tasks.jsonl --repeat 3 --out before.json -- python3 worker.py
-healer run tasks.jsonl --repeat 3 --out after.json -- python3 worker.py
-healer compare before.json after.json
+pnpm exec healer run tasks.jsonl --repeat 3 --out before.json -- python3 worker.py
+pnpm exec healer run tasks.jsonl --repeat 3 --out after.json -- python3 worker.py
+pnpm exec healer compare before.json after.json
 ```
 
 Each trial runs a new process and passes only `task_id` and `input` on stdin. The adapter can use `HEALER_MODEL` set by `--model` and return optional `usage` with tokens and explicit `cost_usd`. Keep stdout for one JSON result. Use a test environment and clean up side effects between trials. Offline mode still executes the command.
